@@ -21,8 +21,11 @@ All tools are pinned in `mise.toml`; tasks are listed by `mise tasks`.
 ## Rules
 
 - Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`, `ci:`, `build:`), English subject in imperative mood. The `commit-msg` hook enforces it.
+- A commit that implements a ticket ends its subject with the ticket number: `feat: book a free slot (#12)`.
+- Code follows `docs/CODING_STANDARDS.md`; read it before writing code.
 - Fix the code when a linter fails. A lint exception is narrow (one path, one rule), carries a reason, and needs a human decision.
-- Human-facing docs (README, `docs/`) are written in Russian; code, comments, identifiers and commits in English.
+- Human-facing docs (README, `docs/adr/`, `GLOSSARY.md`) and issues are written in Russian; agent-facing docs (`AGENTS.md`, `docs/agents/`, `docs/CODING_STANDARDS.md`), code, comments, identifiers and commits in English.
+- `pnpm-lock.yaml` lives at the repo root: commit it together with any `package.json` change.
 
 ## Agent skills
 
