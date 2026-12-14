@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -121,27 +123,85 @@ func (a *testAPI) send(method, path string, body any) *apiResponse {
 
 func (a *testAPI) do(req *http.Request) *apiResponse {
 	a.t.Helper()
+	raw, err := a.exchange(req)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	a.validate(req, raw)
+	return &apiResponse{t: a.t, status: raw.status, body: raw.body}
+}
+
+// rawResponse is a received response not yet checked against the contract.
+type rawResponse struct {
+	status int
+	header http.Header
+	body   []byte
+}
+
+// exchange sends the request and reads the whole response body. It does not
+// touch the test, so other goroutines may call it.
+func (a *testAPI) exchange(req *http.Request) (rawResponse, error) {
 	resp, err := a.server.Client().Do(req)
 	if err != nil {
-		a.t.Fatalf("%s %s: %v", req.Method, req.URL.Path, err)
+		return rawResponse{}, fmt.Errorf("%s %s: %w", req.Method, req.URL.Path, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		a.t.Fatalf("read body: %v", err)
+		return rawResponse{}, fmt.Errorf("%s %s: read body: %w", req.Method, req.URL.Path, err)
 	}
+	return rawResponse{status: resp.StatusCode, header: resp.Header, body: body}, nil
+}
 
-	a.validate(req, resp, body)
-	return &apiResponse{t: a.t, status: resp.StatusCode, body: body}
+// sendAtOnce sends the same JSON request n times concurrently, releasing all
+// of them together, and checks every response against the contract.
+func (a *testAPI) sendAtOnce(n int, method, path string, body any) []*apiResponse {
+	a.t.Helper()
+	payload, err := json.Marshal(body)
+	if err != nil {
+		a.t.Fatalf("encode request body: %v", err)
+	}
+	type result struct {
+		req *http.Request
+		raw rawResponse
+		err error
+	}
+	results := make([]result, n)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range results {
+		req, err := http.NewRequestWithContext(context.Background(), method, a.server.URL+path, bytes.NewReader(payload))
+		if err != nil {
+			a.t.Fatalf("build request: %v", err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		wg.Go(func() {
+			<-start
+			raw, err := a.exchange(req)
+			results[i] = result{req: req, raw: raw, err: err}
+		})
+	}
+	close(start)
+	wg.Wait()
+
+	responses := make([]*apiResponse, 0, n)
+	for _, r := range results {
+		if r.err != nil {
+			a.t.Fatal(r.err)
+		}
+		a.validate(r.req, r.raw)
+		responses = append(responses, &apiResponse{t: a.t, status: r.raw.status, body: r.raw.body})
+	}
+	return responses
 }
 
 // validate fails the test when the response breaks the OpenAPI document.
 // Responses to paths outside the document must still be a Problem.
-func (a *testAPI) validate(req *http.Request, resp *http.Response, body []byte) {
+func (a *testAPI) validate(req *http.Request, resp rawResponse) {
 	a.t.Helper()
 	route, pathParams, err := a.router.FindRoute(req)
 	if errors.Is(err, routers.ErrPathNotFound) || errors.Is(err, routers.ErrMethodNotAllowed) {
-		a.validateProblem(resp, body)
+		a.validateProblem(resp)
 		return
 	}
 	if err != nil {
@@ -154,27 +214,27 @@ func (a *testAPI) validate(req *http.Request, resp *http.Response, body []byte) 
 			PathParams: pathParams,
 			Route:      route,
 		},
-		Status:  resp.StatusCode,
-		Header:  resp.Header,
-		Body:    io.NopCloser(bytes.NewReader(body)),
+		Status:  resp.status,
+		Header:  resp.header,
+		Body:    io.NopCloser(bytes.NewReader(resp.body)),
 		Options: &openapi3filter.Options{IncludeResponseStatus: true},
 	}
 	if err := openapi3filter.ValidateResponse(context.Background(), input); err != nil {
-		a.t.Fatalf("%s %s: response breaks the contract: %v\nbody: %s", req.Method, req.URL.Path, err, body)
+		a.t.Fatalf("%s %s: response breaks the contract: %v\nbody: %s", req.Method, req.URL.Path, err, resp.body)
 	}
 }
 
-func (a *testAPI) validateProblem(resp *http.Response, body []byte) {
+func (a *testAPI) validateProblem(resp rawResponse) {
 	a.t.Helper()
-	if ct := resp.Header.Get("Content-Type"); ct != "application/problem+json" {
+	if ct := resp.header.Get("Content-Type"); ct != "application/problem+json" {
 		a.t.Fatalf("Content-Type = %q, want application/problem+json", ct)
 	}
 	var value any
-	if err := json.Unmarshal(body, &value); err != nil {
-		a.t.Fatalf("problem body is not JSON: %v\nbody: %s", err, body)
+	if err := json.Unmarshal(resp.body, &value); err != nil {
+		a.t.Fatalf("problem body is not JSON: %v\nbody: %s", err, resp.body)
 	}
 	if err := a.spec.Components.Schemas["Problem"].Value.VisitJSON(value); err != nil {
-		a.t.Fatalf("body is not a Problem: %v\nbody: %s", err, body)
+		a.t.Fatalf("body is not a Problem: %v\nbody: %s", err, resp.body)
 	}
 }
 

@@ -4,7 +4,9 @@ package booking
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -13,6 +15,14 @@ var ErrEventTypeNotFound = errors.New("event type not found")
 
 // ErrEventTypeExists means another event type already has the id.
 var ErrEventTypeExists = errors.New("event type already exists")
+
+// ErrSlotUnavailable means the start is not a slot start by the schedule
+// rules: outside the booking window or working hours, off the slot step, or
+// already started.
+var ErrSlotUnavailable = errors.New("slot unavailable")
+
+// ErrSlotTaken means the time overlaps a booking of any event type.
+var ErrSlotTaken = errors.New("slot taken")
 
 // EventType is a call template the owner offers to guests.
 type EventType struct {
@@ -32,11 +42,23 @@ type Owner struct {
 type Booking struct {
 	ID          string
 	EventTypeID string
+	// EventTypeTitle is the title of the event type; stores fill it on read
+	// and ignore it on write.
+	EventTypeTitle string
+	Start          time.Time
+	End            time.Time
+	GuestName      string
+	GuestEmail     string
+	CreatedAt      time.Time
+}
+
+// NewBooking is a guest's request to book the slot of an event type that
+// starts at Start.
+type NewBooking struct {
+	EventTypeID string
 	Start       time.Time
-	End         time.Time
 	GuestName   string
 	GuestEmail  string
-	CreatedAt   time.Time
 }
 
 // Interval returns the time the booking takes.
@@ -69,6 +91,9 @@ type Store interface {
 	ListEventTypes(ctx context.Context) ([]EventType, error)
 	// EventType returns the event type with the id or ErrEventTypeNotFound.
 	EventType(ctx context.Context, id string) (EventType, error)
+	// CreateBooking stores a booking or returns ErrSlotTaken when it overlaps
+	// a stored booking of any event type.
+	CreateBooking(ctx context.Context, b Booking) error
 	// BookingsOverlapping returns the bookings of every event type that
 	// overlap the interval, ordered by start.
 	BookingsOverlapping(ctx context.Context, interval Interval) ([]Booking, error)
@@ -128,4 +153,54 @@ func (s *Service) Slots(ctx context.Context, eventTypeID string) (SlotSchedule, 
 		booked = append(booked, b.Interval())
 	}
 	return SlotSchedule{Window: window, Slots: Slots(et, booked, now)}, nil
+}
+
+// Book books the slot of the event type that starts at nb.Start. It returns
+// ErrEventTypeNotFound for an unknown event type, ErrSlotUnavailable when the
+// start is not a slot start by the schedule rules, and ErrSlotTaken when the
+// time overlaps a booking of any event type.
+func (s *Service) Book(ctx context.Context, nb NewBooking) (Booking, error) {
+	et, err := s.store.EventType(ctx, nb.EventTypeID)
+	if err != nil {
+		return Booking{}, err
+	}
+	now := s.clock.Now()
+	interval := Interval{Start: nb.Start.UTC(), End: nb.Start.Add(et.Duration).UTC()}
+	if !isSlotStart(Slots(et, nil, now), interval.Start) {
+		return Booking{}, fmt.Errorf("book %s at %s: %w", et.ID, interval.Start, ErrSlotUnavailable)
+	}
+	// The store rejects an overlap anyway; checking first answers without
+	// relying on a database error in the common case.
+	overlapping, err := s.store.BookingsOverlapping(ctx, interval)
+	if err != nil {
+		return Booking{}, err
+	}
+	if len(overlapping) > 0 {
+		return Booking{}, fmt.Errorf("book %s at %s: %w", et.ID, interval.Start, ErrSlotTaken)
+	}
+
+	b := Booking{
+		ID:             rand.Text(),
+		EventTypeID:    et.ID,
+		EventTypeTitle: et.Title,
+		Start:          interval.Start,
+		End:            interval.End,
+		GuestName:      nb.GuestName,
+		GuestEmail:     nb.GuestEmail,
+		// Stores keep whole seconds.
+		CreatedAt: now.UTC().Truncate(time.Second),
+	}
+	if err := s.store.CreateBooking(ctx, b); err != nil {
+		return Booking{}, err
+	}
+	return b, nil
+}
+
+func isSlotStart(slots []Interval, start time.Time) bool {
+	for _, slot := range slots {
+		if slot.Start.Equal(start) {
+			return true
+		}
+	}
+	return false
 }

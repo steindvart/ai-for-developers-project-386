@@ -10,6 +10,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3filter"
 	nethttpmiddleware "github.com/oapi-codegen/nethttp-middleware"
+	openapitypes "github.com/oapi-codegen/runtime/types"
 
 	"github.com/steindvart/ai-for-developers-project-386/backend/internal/booking"
 )
@@ -118,6 +119,32 @@ func (s *server) ListEventTypeSlots(ctx context.Context, req ListEventTypeSlotsR
 		WindowEnd:   schedule.Window.End.UTC(),
 		Slots:       slots,
 	}, nil
+}
+
+func (s *server) CreateBooking(ctx context.Context, req CreateBookingRequestObject) (CreateBookingResponseObject, error) {
+	b, err := s.svc.Book(ctx, booking.NewBooking{
+		EventTypeID: req.Body.EventTypeId,
+		Start:       req.Body.StartAt,
+		GuestName:   req.Body.GuestName,
+		GuestEmail:  string(req.Body.GuestEmail),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return CreateBooking201JSONResponse(bookingToAPI(b)), nil
+}
+
+func bookingToAPI(b booking.Booking) Booking {
+	return Booking{
+		Id:             b.ID,
+		EventTypeId:    b.EventTypeID,
+		EventTypeTitle: b.EventTypeTitle,
+		StartAt:        b.Start.UTC(),
+		EndAt:          b.End.UTC(),
+		GuestName:      b.GuestName,
+		GuestEmail:     openapitypes.Email(b.GuestEmail),
+		CreatedAt:      b.CreatedAt.UTC(),
+	}
 }
 
 func eventTypeToAPI(et booking.EventType) EventType {

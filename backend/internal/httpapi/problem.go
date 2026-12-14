@@ -41,6 +41,12 @@ func problemFor(err error) Problem {
 			"Another event type already has this id.")
 		p.FieldErrors = &[]FieldError{{Field: "id", Message: "id is already taken"}}
 		return p
+	case errors.Is(err, booking.ErrSlotUnavailable):
+		return problem(http.StatusUnprocessableEntity, "slot_unavailable", "Slot unavailable",
+			"The start is not a slot start by the schedule rules.")
+	case errors.Is(err, booking.ErrSlotTaken):
+		return problem(http.StatusConflict, "slot_taken", "Slot taken",
+			"The time overlaps another booking.")
 	default:
 		return problem(http.StatusInternalServerError, "internal_error", "Internal server error",
 			"The server failed to process the request.")

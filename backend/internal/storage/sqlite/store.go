@@ -9,10 +9,12 @@ import (
 	"fmt"
 	"io/fs"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/pressly/goose/v3"
-	_ "modernc.org/sqlite" // registers the "sqlite" database/sql driver
+	moderncsqlite "modernc.org/sqlite" // also registers the "sqlite" database/sql driver
+	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/steindvart/ai-for-developers-project-386/backend/internal/booking"
 )
@@ -138,37 +140,61 @@ func scanEventType(row interface{ Scan(dest ...any) error }) (booking.EventType,
 	return et, nil
 }
 
-// CreateBooking stores a booking as given.
+// CreateBooking stores a booking or returns booking.ErrSlotTaken when it
+// overlaps a stored booking.
 func (s *Store) CreateBooking(ctx context.Context, b booking.Booking) error {
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO bookings (id, event_type_id, start_at, end_at, guest_name, guest_email, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		b.ID, b.EventTypeID, b.Start.Unix(), b.End.Unix(), b.GuestName, b.GuestEmail, b.CreatedAt.Unix())
+	if isOverlapAbort(err) {
+		return fmt.Errorf("insert booking %s: %w", b.ID, booking.ErrSlotTaken)
+	}
 	if err != nil {
 		return fmt.Errorf("insert booking %s: %w", b.ID, err)
 	}
 	return nil
 }
 
+// overlapTrigger is the trigger of migration 00003 that aborts an insert
+// overlapping a stored booking; its name starts the abort message.
+const overlapTrigger = "bookings_no_overlap"
+
+func isOverlapAbort(err error) bool {
+	var sqliteErr *moderncsqlite.Error
+	return errors.As(err, &sqliteErr) &&
+		sqliteErr.Code()&0xff == sqlite3.SQLITE_CONSTRAINT &&
+		strings.Contains(sqliteErr.Error(), overlapTrigger)
+}
+
 // BookingsOverlapping returns the bookings of every event type that overlap
 // the half-open interval, ordered by start.
 func (s *Store) BookingsOverlapping(ctx context.Context, interval booking.Interval) ([]booking.Booking, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, event_type_id, start_at, end_at, guest_name, guest_email, created_at
-		 FROM bookings WHERE start_at < ? AND end_at > ? ORDER BY start_at, id`,
+		`SELECT `+bookingColumns+` FROM bookings b JOIN event_types et ON et.id = b.event_type_id
+		 WHERE b.start_at < ? AND b.end_at > ? ORDER BY b.start_at, b.id`,
 		interval.End.Unix(), interval.Start.Unix())
 	if err != nil {
 		return nil, fmt.Errorf("query bookings: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	return scanBookings(rows)
+}
 
+// bookingColumns are the columns scanBookings reads, from bookings joined
+// with event_types as b and et.
+const bookingColumns = `b.id, b.event_type_id, et.title, b.start_at, b.end_at, b.guest_name, b.guest_email, b.created_at`
+
+// scanBookings reads every row of bookingColumns and closes rows.
+func scanBookings(rows *sql.Rows) ([]booking.Booking, error) {
+	defer func() { _ = rows.Close() }()
 	bookings := []booking.Booking{}
 	for rows.Next() {
 		var (
 			b                         booking.Booking
 			startAt, endAt, createdAt int64
 		)
-		if err := rows.Scan(&b.ID, &b.EventTypeID, &startAt, &endAt, &b.GuestName, &b.GuestEmail, &createdAt); err != nil {
+		if err := rows.Scan(&b.ID, &b.EventTypeID, &b.EventTypeTitle, &startAt, &endAt,
+			&b.GuestName, &b.GuestEmail, &createdAt); err != nil {
 			return nil, fmt.Errorf("scan booking: %w", err)
 		}
 		b.Start, b.End, b.CreatedAt = time.Unix(startAt, 0).UTC(), time.Unix(endAt, 0).UTC(), time.Unix(createdAt, 0).UTC()
