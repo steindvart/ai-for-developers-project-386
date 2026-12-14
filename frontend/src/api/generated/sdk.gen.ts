@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateEventTypeData, CreateEventTypeErrors, CreateEventTypeResponses, GetEventTypeData, GetEventTypeErrors, GetEventTypeResponses, GetHealthData, GetHealthResponses, ListEventTypesData, ListEventTypesResponses } from './types.gen';
+import type { CreateEventTypeData, CreateEventTypeErrors, CreateEventTypeResponses, GetEventTypeData, GetEventTypeErrors, GetEventTypeResponses, GetHealthData, GetHealthResponses, GetOwnerData, GetOwnerResponses, ListEventTypesData, ListEventTypeSlotsData, ListEventTypeSlotsErrors, ListEventTypeSlotsResponses, ListEventTypesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -45,6 +45,18 @@ export const createEventType = <ThrowOnError extends boolean = false>(options: O
 export const getEventType = <ThrowOnError extends boolean = false>(options: Options<GetEventTypeData, ThrowOnError>): RequestResult<GetEventTypeResponses, GetEventTypeErrors, ThrowOnError> => (options.client ?? client).get<GetEventTypeResponses, GetEventTypeErrors, ThrowOnError>({ url: '/api/event-types/{id}', ...options });
 
 /**
+ * List free slots of an event type in the booking window
+ *
+ * `404 event_type_not_found` when no event type has this id.
+ */
+export const listEventTypeSlots = <ThrowOnError extends boolean = false>(options: Options<ListEventTypeSlotsData, ThrowOnError>): RequestResult<ListEventTypeSlotsResponses, ListEventTypeSlotsErrors, ThrowOnError> => (options.client ?? client).get<ListEventTypeSlotsResponses, ListEventTypeSlotsErrors, ThrowOnError>({ url: '/api/event-types/{id}/slots', ...options });
+
+/**
  * Check that the service is up
  */
 export const getHealth = <ThrowOnError extends boolean = false>(options?: Options<GetHealthData, ThrowOnError>): RequestResult<GetHealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetHealthResponses, unknown, ThrowOnError>({ url: '/api/health', ...options });
+
+/**
+ * Get the owner and the schedule rules
+ */
+export const getOwner = <ThrowOnError extends boolean = false>(options?: Options<GetOwnerData, ThrowOnError>): RequestResult<GetOwnerResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetOwnerResponses, unknown, ThrowOnError>({ url: '/api/owner', ...options });

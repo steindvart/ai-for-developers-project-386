@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createEventType, getEventType, getHealth, listEventTypes, type Options } from '../sdk.gen';
-import type { CreateEventTypeData, CreateEventTypeError, CreateEventTypeResponse, GetEventTypeData, GetEventTypeError, GetEventTypeResponse, GetHealthData, GetHealthResponse, ListEventTypesData, ListEventTypesResponse } from '../types.gen';
+import { createEventType, getEventType, getHealth, getOwner, listEventTypes, listEventTypeSlots, type Options } from '../sdk.gen';
+import type { CreateEventTypeData, CreateEventTypeError, CreateEventTypeResponse, GetEventTypeData, GetEventTypeError, GetEventTypeResponse, GetHealthData, GetHealthResponse, GetOwnerData, GetOwnerResponse, ListEventTypesData, ListEventTypeSlotsData, ListEventTypeSlotsError, ListEventTypeSlotsResponse, ListEventTypesResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -96,6 +96,26 @@ export const getEventTypeOptions = (options: Options<GetEventTypeData>) => query
     queryKey: getEventTypeQueryKey(options)
 });
 
+export const listEventTypeSlotsQueryKey = (options: Options<ListEventTypeSlotsData>) => createQueryKey('listEventTypeSlots', options);
+
+/**
+ * List free slots of an event type in the booking window
+ *
+ * `404 event_type_not_found` when no event type has this id.
+ */
+export const listEventTypeSlotsOptions = (options: Options<ListEventTypeSlotsData>) => queryOptions<ListEventTypeSlotsResponse, ListEventTypeSlotsError, ListEventTypeSlotsResponse, ReturnType<typeof listEventTypeSlotsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listEventTypeSlots({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listEventTypeSlotsQueryKey(options)
+});
+
 export const getHealthQueryKey = (options?: Options<GetHealthData>) => createQueryKey('getHealth', options);
 
 /**
@@ -112,4 +132,22 @@ export const getHealthOptions = (options?: Options<GetHealthData>) => queryOptio
         return data;
     },
     queryKey: getHealthQueryKey(options)
+});
+
+export const getOwnerQueryKey = (options?: Options<GetOwnerData>) => createQueryKey('getOwner', options);
+
+/**
+ * Get the owner and the schedule rules
+ */
+export const getOwnerOptions = (options?: Options<GetOwnerData>) => queryOptions<GetOwnerResponse, DefaultError, GetOwnerResponse, ReturnType<typeof getOwnerQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getOwner({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getOwnerQueryKey(options)
 });

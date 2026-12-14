@@ -21,6 +21,28 @@ export type EventType = {
 };
 
 /**
+ * Free slots of an event type in the current booking window.
+ */
+export type EventTypeSlots = {
+    /**
+     * IANA time zone of the owner, the same as `Owner.timeZone`.
+     */
+    timeZone: string;
+    /**
+     * Start of the first day of the booking window in the owner time zone.
+     */
+    windowStart: string;
+    /**
+     * Start of the day after the last day of the booking window, exclusive.
+     */
+    windowEnd: string;
+    /**
+     * Free slots ordered by start.
+     */
+    slots: Array<Slot>;
+};
+
+/**
  * A field of the request that failed validation.
  */
 export type FieldError = {
@@ -36,6 +58,30 @@ export type FieldError = {
  */
 export type Health = {
     status: 'ok';
+};
+
+/**
+ * The calendar owner and the fixed schedule rules guests book against.
+ */
+export type Owner = {
+    name: string;
+    /**
+     * IANA time zone of working hours and of the booking window days, for example `Europe/Moscow`.
+     */
+    timeZone: string;
+    /**
+     * Days with working hours, from Monday.
+     */
+    workingDays: Array<Weekday>;
+    workingHours: WorkingHours;
+    /**
+     * Interval between possible slot starts.
+     */
+    slotStepMinutes: number;
+    /**
+     * Calendar days in the booking window, today included.
+     */
+    bookingWindowDays: number;
 };
 
 /**
@@ -59,6 +105,27 @@ export type Problem = {
      */
     detail: string;
     fieldErrors?: Array<FieldError>;
+};
+
+/**
+ * Free time a guest can book: the half-open range `[startAt, endAt)`.
+ */
+export type Slot = {
+    startAt: string;
+    endAt: string;
+};
+
+/**
+ * Day of the week.
+ */
+export type Weekday = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
+
+/**
+ * Daily working hours in the owner time zone, as `HH:MM`.
+ */
+export type WorkingHours = {
+    start: string;
+    end: string;
 };
 
 export type ListEventTypesData = {
@@ -137,6 +204,37 @@ export type GetEventTypeResponses = {
 
 export type GetEventTypeResponse = GetEventTypeResponses[keyof GetEventTypeResponses];
 
+export type ListEventTypeSlotsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/event-types/{id}/slots';
+};
+
+export type ListEventTypeSlotsErrors = {
+    /**
+     * The request does not match the contract: `validation_error`.
+     */
+    400: Problem;
+    /**
+     * The requested resource does not exist.
+     */
+    404: Problem;
+};
+
+export type ListEventTypeSlotsError = ListEventTypeSlotsErrors[keyof ListEventTypeSlotsErrors];
+
+export type ListEventTypeSlotsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: EventTypeSlots;
+};
+
+export type ListEventTypeSlotsResponse = ListEventTypeSlotsResponses[keyof ListEventTypeSlotsResponses];
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -152,3 +250,19 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type GetOwnerData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/owner';
+};
+
+export type GetOwnerResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Owner;
+};
+
+export type GetOwnerResponse = GetOwnerResponses[keyof GetOwnerResponses];

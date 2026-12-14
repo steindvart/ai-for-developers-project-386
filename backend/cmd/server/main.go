@@ -32,6 +32,7 @@ func run() error {
 
 	port := envOr("PORT", "8080")
 	dbPath := envOr("DATABASE_PATH", "data/app.db")
+	owner := booking.Owner{Name: envOr("OWNER_NAME", "Владелец календаря")}
 
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0o750); err != nil {
 		return fmt.Errorf("create database directory: %w", err)
@@ -42,7 +43,7 @@ func run() error {
 	}
 	defer func() { _ = store.Close() }()
 
-	handler, err := httpapi.NewHandler(booking.NewService(store))
+	handler, err := httpapi.NewHandler(booking.NewService(store, booking.SystemClock{}, owner))
 	if err != nil {
 		return err
 	}

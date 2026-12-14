@@ -137,3 +137,45 @@ func scanEventType(row interface{ Scan(dest ...any) error }) (booking.EventType,
 	et.Duration = time.Duration(minutes) * time.Minute
 	return et, nil
 }
+
+// CreateBooking stores a booking as given.
+func (s *Store) CreateBooking(ctx context.Context, b booking.Booking) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO bookings (id, event_type_id, start_at, end_at, guest_name, guest_email, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		b.ID, b.EventTypeID, b.Start.Unix(), b.End.Unix(), b.GuestName, b.GuestEmail, b.CreatedAt.Unix())
+	if err != nil {
+		return fmt.Errorf("insert booking %s: %w", b.ID, err)
+	}
+	return nil
+}
+
+// BookingsOverlapping returns the bookings of every event type that overlap
+// the half-open interval, ordered by start.
+func (s *Store) BookingsOverlapping(ctx context.Context, interval booking.Interval) ([]booking.Booking, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, event_type_id, start_at, end_at, guest_name, guest_email, created_at
+		 FROM bookings WHERE start_at < ? AND end_at > ? ORDER BY start_at, id`,
+		interval.End.Unix(), interval.Start.Unix())
+	if err != nil {
+		return nil, fmt.Errorf("query bookings: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	bookings := []booking.Booking{}
+	for rows.Next() {
+		var (
+			b                         booking.Booking
+			startAt, endAt, createdAt int64
+		)
+		if err := rows.Scan(&b.ID, &b.EventTypeID, &startAt, &endAt, &b.GuestName, &b.GuestEmail, &createdAt); err != nil {
+			return nil, fmt.Errorf("scan booking: %w", err)
+		}
+		b.Start, b.End, b.CreatedAt = time.Unix(startAt, 0).UTC(), time.Unix(endAt, 0).UTC(), time.Unix(createdAt, 0).UTC()
+		bookings = append(bookings, b)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read bookings: %w", err)
+	}
+	return bookings, nil
+}

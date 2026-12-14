@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -20,6 +21,17 @@ import (
 	"github.com/steindvart/ai-for-developers-project-386/backend/internal/httpapi"
 	"github.com/steindvart/ai-for-developers-project-386/backend/internal/storage/sqlite"
 )
+
+// testNow is the fixed moment of every API test: Monday, 14 December 2026,
+// 12:05 in Moscow.
+var testNow = time.Date(2026, time.December, 14, 9, 5, 0, 0, time.UTC)
+
+const testOwnerName = "Иван Калашников"
+
+// fixedClock always answers the same moment.
+type fixedClock time.Time
+
+func (c fixedClock) Now() time.Time { return time.Time(c) }
 
 // testAPI is the real HTTP handler over a fresh SQLite file. Every response it
 // returns has already been validated against the OpenAPI document.
@@ -41,7 +53,7 @@ func newTestAPI(t *testing.T) *testAPI {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 
-	handler, err := httpapi.NewHandler(booking.NewService(store))
+	handler, err := httpapi.NewHandler(booking.NewService(store, fixedClock(testNow), booking.Owner{Name: testOwnerName}))
 	if err != nil {
 		t.Fatalf("new handler: %v", err)
 	}
@@ -66,6 +78,16 @@ func (a *testAPI) seedEventTypes(eventTypes ...booking.EventType) {
 	for _, et := range eventTypes {
 		if err := a.store.CreateEventType(context.Background(), et); err != nil {
 			a.t.Fatalf("seed event type %q: %v", et.ID, err)
+		}
+	}
+}
+
+// seedBookings stores bookings directly, for tests that only read them.
+func (a *testAPI) seedBookings(bookings ...booking.Booking) {
+	a.t.Helper()
+	for _, b := range bookings {
+		if err := a.store.CreateBooking(context.Background(), b); err != nil {
+			a.t.Fatalf("seed booking %q: %v", b.ID, err)
 		}
 	}
 }

@@ -85,6 +85,41 @@ func (s *server) GetEventType(ctx context.Context, req GetEventTypeRequestObject
 	return GetEventType200JSONResponse(eventTypeToAPI(et)), nil
 }
 
+func (s *server) GetOwner(context.Context, GetOwnerRequestObject) (GetOwnerResponseObject, error) {
+	workingDays := make([]Weekday, 0, len(booking.WorkingDays))
+	for _, d := range booking.WorkingDays {
+		workingDays = append(workingDays, weekdayToAPI(d))
+	}
+	return GetOwner200JSONResponse{
+		Name:        s.svc.Owner().Name,
+		TimeZone:    booking.OwnerTimeZone.String(),
+		WorkingDays: workingDays,
+		WorkingHours: WorkingHours{
+			Start: timeOfDay(booking.WorkingHoursStart),
+			End:   timeOfDay(booking.WorkingHoursEnd),
+		},
+		SlotStepMinutes:   int32(booking.SlotStep / time.Minute),
+		BookingWindowDays: booking.BookingWindowDays,
+	}, nil
+}
+
+func (s *server) ListEventTypeSlots(ctx context.Context, req ListEventTypeSlotsRequestObject) (ListEventTypeSlotsResponseObject, error) {
+	schedule, err := s.svc.Slots(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	slots := make([]Slot, 0, len(schedule.Slots))
+	for _, slot := range schedule.Slots {
+		slots = append(slots, Slot{StartAt: slot.Start.UTC(), EndAt: slot.End.UTC()})
+	}
+	return ListEventTypeSlots200JSONResponse{
+		TimeZone:    booking.OwnerTimeZone.String(),
+		WindowStart: schedule.Window.Start.UTC(),
+		WindowEnd:   schedule.Window.End.UTC(),
+		Slots:       slots,
+	}, nil
+}
+
 func eventTypeToAPI(et booking.EventType) EventType {
 	return EventType{
 		Id:              et.ID,
@@ -92,4 +127,23 @@ func eventTypeToAPI(et booking.EventType) EventType {
 		Description:     et.Description,
 		DurationMinutes: int32(et.Duration.Minutes()),
 	}
+}
+
+var weekdays = map[time.Weekday]Weekday{
+	time.Monday:    WeekdayMonday,
+	time.Tuesday:   WeekdayTuesday,
+	time.Wednesday: WeekdayWednesday,
+	time.Thursday:  WeekdayThursday,
+	time.Friday:    WeekdayFriday,
+	time.Saturday:  WeekdaySaturday,
+	time.Sunday:    WeekdaySunday,
+}
+
+func weekdayToAPI(d time.Weekday) Weekday {
+	return weekdays[d]
+}
+
+// timeOfDay formats a duration since midnight as HH:MM.
+func timeOfDay(d time.Duration) string {
+	return fmt.Sprintf("%02d:%02d", int(d.Hours()), int(d.Minutes())%60)
 }

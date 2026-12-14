@@ -5,6 +5,7 @@ info:
   description: "Call booking: guests book free slots in the owner's calendar without sign-up."
 tags:
   - name: health
+  - name: owner
   - name: event-types
 paths:
   /api/event-types:
@@ -90,6 +91,41 @@ paths:
                 $ref: '#/components/schemas/Problem'
       tags:
         - event-types
+  /api/event-types/{id}/slots:
+    get:
+      operationId: listEventTypeSlots
+      summary: List free slots of an event type in the booking window
+      description: '`404 event_type_not_found` when no event type has this id.'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 50
+            pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventTypeSlots'
+        '400':
+          description: 'The request does not match the contract: `validation_error`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - event-types
   /api/health:
     get:
       operationId: getHealth
@@ -104,6 +140,20 @@ paths:
                 $ref: '#/components/schemas/Health'
       tags:
         - health
+  /api/owner:
+    get:
+      operationId: getOwner
+      summary: Get the owner and the schedule rules
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Owner'
+      tags:
+        - owner
 components:
   schemas:
     EventType:
@@ -136,6 +186,31 @@ components:
           multipleOf: 15
           description: Call length; a multiple of the 15-minute slot step.
       description: A call template the owner offers to guests.
+    EventTypeSlots:
+      type: object
+      required:
+        - timeZone
+        - windowStart
+        - windowEnd
+        - slots
+      properties:
+        timeZone:
+          type: string
+          description: IANA time zone of the owner, the same as `Owner.timeZone`.
+        windowStart:
+          type: string
+          format: date-time
+          description: Start of the first day of the booking window in the owner time zone.
+        windowEnd:
+          type: string
+          format: date-time
+          description: Start of the day after the last day of the booking window, exclusive.
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
+          description: Free slots ordered by start.
+      description: Free slots of an event type in the current booking window.
     FieldError:
       type: object
       required:
@@ -158,6 +233,37 @@ components:
           enum:
             - ok
       description: Liveness of the service.
+    Owner:
+      type: object
+      required:
+        - name
+        - timeZone
+        - workingDays
+        - workingHours
+        - slotStepMinutes
+        - bookingWindowDays
+      properties:
+        name:
+          type: string
+        timeZone:
+          type: string
+          description: IANA time zone of working hours and of the booking window days, for example `Europe/Moscow`.
+        workingDays:
+          type: array
+          items:
+            $ref: '#/components/schemas/Weekday'
+          description: Days with working hours, from Monday.
+        workingHours:
+          $ref: '#/components/schemas/WorkingHours'
+        slotStepMinutes:
+          type: integer
+          format: int32
+          description: Interval between possible slot starts.
+        bookingWindowDays:
+          type: integer
+          format: int32
+          description: Calendar days in the booking window, today included.
+      description: The calendar owner and the fixed schedule rules guests book against.
     Problem:
       type: object
       required:
@@ -184,3 +290,40 @@ components:
           items:
             $ref: '#/components/schemas/FieldError'
       description: Error body shared by every endpoint (RFC 9457 problem details).
+    Slot:
+      type: object
+      required:
+        - startAt
+        - endAt
+      properties:
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+      description: 'Free time a guest can book: the half-open range `[startAt, endAt)`.'
+    Weekday:
+      type: string
+      enum:
+        - monday
+        - tuesday
+        - wednesday
+        - thursday
+        - friday
+        - saturday
+        - sunday
+      description: Day of the week.
+    WorkingHours:
+      type: object
+      required:
+        - start
+        - end
+      properties:
+        start:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+        end:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+      description: Daily working hours in the owner time zone, as `HH:MM`.

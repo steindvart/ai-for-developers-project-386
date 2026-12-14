@@ -39,6 +39,66 @@ model EventType {
   durationMinutes: int32;
 }
 
+/** Day of the week. */
+enum Weekday {
+  monday,
+  tuesday,
+  wednesday,
+  thursday,
+  friday,
+  saturday,
+  sunday,
+}
+
+/** Daily working hours in the owner time zone, as `HH:MM`. */
+model WorkingHours {
+  @pattern("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+  start: string;
+
+  @pattern("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+  end: string;
+}
+
+/** The calendar owner and the fixed schedule rules guests book against. */
+model Owner {
+  name: string;
+
+  /** IANA time zone of working hours and of the booking window days, for example `Europe/Moscow`. */
+  timeZone: string;
+
+  /** Days with working hours, from Monday. */
+  workingDays: Weekday[];
+
+  workingHours: WorkingHours;
+
+  /** Interval between possible slot starts. */
+  slotStepMinutes: int32;
+
+  /** Calendar days in the booking window, today included. */
+  bookingWindowDays: int32;
+}
+
+/** Free time a guest can book: the half-open range `[startAt, endAt)`. */
+model Slot {
+  startAt: utcDateTime;
+  endAt: utcDateTime;
+}
+
+/** Free slots of an event type in the current booking window. */
+model EventTypeSlots {
+  /** IANA time zone of the owner, the same as `Owner.timeZone`. */
+  timeZone: string;
+
+  /** Start of the first day of the booking window in the owner time zone. */
+  windowStart: utcDateTime;
+
+  /** Start of the day after the last day of the booking window, exclusive. */
+  windowEnd: utcDateTime;
+
+  /** Free slots ordered by start. */
+  slots: Slot[];
+}
+
 /** A field of the request that failed validation. */
 model FieldError {
   /** Path of the field, for example `title`. */
@@ -90,6 +150,15 @@ interface HealthApi {
   get(): Health;
 }
 
+@route("/owner")
+@tag("owner")
+interface OwnerApi {
+  @summary("Get the owner and the schedule rules")
+  @get
+  @operationId("getOwner")
+  get(): Owner;
+}
+
 @route("/event-types")
 @tag("event-types")
 interface EventTypes {
@@ -112,4 +181,11 @@ interface EventTypes {
   @get
   @operationId("getEventType")
   read(@path id: EventType.id): EventType | BadRequest | NotFound;
+
+  /** `404 event_type_not_found` when no event type has this id. */
+  @summary("List free slots of an event type in the booking window")
+  @get
+  @route("{id}/slots")
+  @operationId("listEventTypeSlots")
+  slots(@path id: EventType.id): EventTypeSlots | BadRequest | NotFound;
 }
