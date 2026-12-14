@@ -36,6 +36,11 @@ func problemFor(err error) Problem {
 	case errors.Is(err, booking.ErrEventTypeNotFound):
 		return problem(http.StatusNotFound, "event_type_not_found", "Event type not found",
 			"No event type has this id.")
+	case errors.Is(err, booking.ErrEventTypeExists):
+		p := problem(http.StatusConflict, "event_type_exists", "Event type already exists",
+			"Another event type already has this id.")
+		p.FieldErrors = &[]FieldError{{Field: "id", Message: "id is already taken"}}
+		return p
 	default:
 		return problem(http.StatusInternalServerError, "internal_error", "Internal server error",
 			"The server failed to process the request.")

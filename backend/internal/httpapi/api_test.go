@@ -73,9 +73,26 @@ func (a *testAPI) seedEventTypes(eventTypes ...booking.EventType) {
 // get sends a GET request and checks the response against the contract.
 func (a *testAPI) get(path string) *apiResponse {
 	a.t.Helper()
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, a.server.URL+path, nil)
+	return a.send(http.MethodGet, path, nil)
+}
+
+// send sends body, when not nil, as JSON and checks the response against the contract.
+func (a *testAPI) send(method, path string, body any) *apiResponse {
+	a.t.Helper()
+	var reader io.Reader
+	if body != nil {
+		payload, err := json.Marshal(body)
+		if err != nil {
+			a.t.Fatalf("encode request body: %v", err)
+		}
+		reader = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(context.Background(), method, a.server.URL+path, reader)
 	if err != nil {
 		a.t.Fatalf("build request: %v", err)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	return a.do(req)
 }

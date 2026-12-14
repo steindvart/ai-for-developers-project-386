@@ -23,6 +23,38 @@ paths:
                   $ref: '#/components/schemas/EventType'
       tags:
         - event-types
+    post:
+      operationId: createEventType
+      summary: Create an event type
+      description: '`409 event_type_exists` when another event type already has this id.'
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventType'
+        '400':
+          description: 'The request does not match the contract: `validation_error`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The request conflicts with stored data, for example a taken id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - event-types
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventType'
   /api/event-types/{id}:
     get:
       operationId: getEventType

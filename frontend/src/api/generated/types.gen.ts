@@ -77,6 +77,35 @@ export type ListEventTypesResponses = {
 
 export type ListEventTypesResponse = ListEventTypesResponses[keyof ListEventTypesResponses];
 
+export type CreateEventTypeData = {
+    body: EventType;
+    path?: never;
+    query?: never;
+    url: '/api/event-types';
+};
+
+export type CreateEventTypeErrors = {
+    /**
+     * The request does not match the contract: `validation_error`.
+     */
+    400: Problem;
+    /**
+     * The request conflicts with stored data, for example a taken id.
+     */
+    409: Problem;
+};
+
+export type CreateEventTypeError = CreateEventTypeErrors[keyof CreateEventTypeErrors];
+
+export type CreateEventTypeResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: EventType;
+};
+
+export type CreateEventTypeResponse = CreateEventTypeResponses[keyof CreateEventTypeResponses];
+
 export type GetEventTypeData = {
     body?: never;
     path: {

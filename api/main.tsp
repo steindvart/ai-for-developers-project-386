@@ -78,6 +78,9 @@ model BadRequest is ProblemResponse<400>;
 /** The requested resource does not exist. */
 model NotFound is ProblemResponse<404>;
 
+/** The request conflicts with stored data, for example a taken id. */
+model Conflict is ProblemResponse<409>;
+
 @route("/health")
 @tag("health")
 interface HealthApi {
@@ -94,6 +97,15 @@ interface EventTypes {
   @get
   @operationId("listEventTypes")
   list(): EventType[];
+
+  /** `409 event_type_exists` when another event type already has this id. */
+  @summary("Create an event type")
+  @post
+  @operationId("createEventType")
+  create(@body eventType: EventType): {
+    @statusCode statusCode: 201;
+    @body body: EventType;
+  } | BadRequest | Conflict;
 
   /** `404 event_type_not_found` when no event type has this id. */
   @summary("Get an event type")

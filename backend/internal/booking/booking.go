@@ -11,6 +11,9 @@ import (
 // ErrEventTypeNotFound means no event type has the requested id.
 var ErrEventTypeNotFound = errors.New("event type not found")
 
+// ErrEventTypeExists means another event type already has the id.
+var ErrEventTypeExists = errors.New("event type already exists")
+
 // EventType is a call template the owner offers to guests.
 type EventType struct {
 	ID          string
@@ -21,6 +24,8 @@ type EventType struct {
 
 // Store keeps event types.
 type Store interface {
+	// CreateEventType stores a new event type or returns ErrEventTypeExists.
+	CreateEventType(ctx context.Context, et EventType) error
 	// ListEventTypes returns every event type ordered by title.
 	ListEventTypes(ctx context.Context) ([]EventType, error)
 	// EventType returns the event type with the id or ErrEventTypeNotFound.
@@ -35,6 +40,15 @@ type Service struct {
 // NewService builds a Service over the store.
 func NewService(store Store) *Service {
 	return &Service{store: store}
+}
+
+// CreateEventType adds an event type, or returns ErrEventTypeExists when its
+// id is taken.
+func (s *Service) CreateEventType(ctx context.Context, et EventType) (EventType, error) {
+	if err := s.store.CreateEventType(ctx, et); err != nil {
+		return EventType{}, err
+	}
+	return et, nil
 }
 
 // ListEventTypes returns every event type ordered by title.

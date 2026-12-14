@@ -73,13 +73,21 @@ func (s *Store) Close() error {
 	return nil
 }
 
-// CreateEventType stores a new event type.
+// CreateEventType stores a new event type or returns booking.ErrEventTypeExists.
 func (s *Store) CreateEventType(ctx context.Context, et booking.EventType) error {
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO event_types (id, title, description, duration_minutes) VALUES (?, ?, ?, ?)`,
+	res, err := s.db.ExecContext(ctx,
+		`INSERT INTO event_types (id, title, description, duration_minutes) VALUES (?, ?, ?, ?)
+		 ON CONFLICT (id) DO NOTHING`,
 		et.ID, et.Title, et.Description, int64(et.Duration/time.Minute))
 	if err != nil {
 		return fmt.Errorf("insert event type %s: %w", et.ID, err)
+	}
+	inserted, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("insert event type %s: %w", et.ID, err)
+	}
+	if inserted == 0 {
+		return fmt.Errorf("event type %s: %w", et.ID, booking.ErrEventTypeExists)
 	}
 	return nil
 }

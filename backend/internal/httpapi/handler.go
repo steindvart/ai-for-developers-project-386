@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3filter"
 	nethttpmiddleware "github.com/oapi-codegen/nethttp-middleware"
@@ -61,6 +62,19 @@ func (s *server) ListEventTypes(ctx context.Context, _ ListEventTypesRequestObje
 		resp = append(resp, eventTypeToAPI(et))
 	}
 	return resp, nil
+}
+
+func (s *server) CreateEventType(ctx context.Context, req CreateEventTypeRequestObject) (CreateEventTypeResponseObject, error) {
+	et, err := s.svc.CreateEventType(ctx, booking.EventType{
+		ID:          req.Body.Id,
+		Title:       req.Body.Title,
+		Description: req.Body.Description,
+		Duration:    time.Duration(req.Body.DurationMinutes) * time.Minute,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return CreateEventType201JSONResponse(eventTypeToAPI(et)), nil
 }
 
 func (s *server) GetEventType(ctx context.Context, req GetEventTypeRequestObject) (GetEventTypeResponseObject, error) {
