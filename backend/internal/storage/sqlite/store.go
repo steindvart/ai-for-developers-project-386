@@ -180,6 +180,19 @@ func (s *Store) BookingsOverlapping(ctx context.Context, interval booking.Interv
 	return scanBookings(rows)
 }
 
+// BookingsEndingAfter returns the bookings of every event type that end later
+// than the moment, ordered by start.
+func (s *Store) BookingsEndingAfter(ctx context.Context, moment time.Time) ([]booking.Booking, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+bookingColumns+` FROM bookings b JOIN event_types et ON et.id = b.event_type_id
+		 WHERE b.end_at > ? ORDER BY b.start_at, b.id`,
+		moment.Unix())
+	if err != nil {
+		return nil, fmt.Errorf("query upcoming bookings: %w", err)
+	}
+	return scanBookings(rows)
+}
+
 // bookingColumns are the columns scanBookings reads, from bookings joined
 // with event_types as b and et.
 const bookingColumns = `b.id, b.event_type_id, et.title, b.start_at, b.end_at, b.guest_name, b.guest_email, b.created_at`

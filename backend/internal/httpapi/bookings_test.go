@@ -274,3 +274,83 @@ func TestConcurrentBookingsOfOneSlot(t *testing.T) {
 		t.Errorf("statuses = %v, want %v", statuses, want)
 	}
 }
+
+func TestListUpcomingBookings(t *testing.T) {
+	api := newTestAPI(t)
+	api.seedEventTypes(intro, consultation)
+	// Now is Monday, 14 December, 12:05 in Moscow. Seeded out of order and
+	// without overlaps, as the store rejects those.
+	api.seedBookings(
+		booking.Booking{ID: "later", EventTypeID: "intro", Start: utc(t, "2026-12-16T07:00:00Z"), End: utc(t, "2026-12-16T07:30:00Z"), GuestName: "Борис", GuestEmail: "boris@example.com", CreatedAt: utc(t, "2026-12-10T08:00:00Z")},
+		booking.Booking{ID: "ended", EventTypeID: "consultation", Start: utc(t, "2026-12-14T06:00:00Z"), End: utc(t, "2026-12-14T07:00:00Z"), GuestName: "Вера", GuestEmail: "vera@example.com", CreatedAt: utc(t, "2026-12-10T08:00:00Z")},
+		booking.Booking{ID: "in-progress", EventTypeID: "consultation", Start: utc(t, "2026-12-14T08:30:00Z"), End: utc(t, "2026-12-14T09:30:00Z"), GuestName: "Глеб", GuestEmail: "gleb@example.com", CreatedAt: utc(t, "2026-12-10T08:00:00Z")},
+		booking.Booking{ID: "soon", EventTypeID: "intro", Start: utc(t, "2026-12-15T07:00:00Z"), End: utc(t, "2026-12-15T07:30:00Z"), GuestName: "Анна Петрова", GuestEmail: "anna@example.com", CreatedAt: utc(t, "2026-12-11T08:00:00Z")},
+	)
+
+	got := decode[[]httpapi.Booking](api.get("/api/bookings").requireStatus(http.StatusOK))
+
+	var ids []string
+	for _, b := range got {
+		ids = append(ids, b.Id)
+	}
+	if want := []string{"in-progress", "soon", "later"}; !cmp.Equal(want, ids) {
+		t.Errorf("booking ids = %v, want %v", ids, want)
+	}
+	wantFirst := httpapi.Booking{
+		Id:             "in-progress",
+		EventTypeId:    "consultation",
+		EventTypeTitle: "Консультация",
+		StartAt:        utc(t, "2026-12-14T08:30:00Z"),
+		EndAt:          utc(t, "2026-12-14T09:30:00Z"),
+		GuestName:      "Глеб",
+		GuestEmail:     "gleb@example.com",
+		CreatedAt:      utc(t, "2026-12-10T08:00:00Z"),
+	}
+	if diff := cmp.Diff(wantFirst, got[0]); diff != "" {
+		t.Errorf("first booking (-want +got):\n%s", diff)
+	}
+}
+
+func TestBookingEndingAtTheCurrentMomentIsNotUpcoming(t *testing.T) {
+	api := newTestAPI(t)
+	api.seedEventTypes(intro)
+	// Intervals are half-open: one that ends at the current moment is over.
+	api.seedBookings(booking.Booking{ID: "ends-now", EventTypeID: "intro", Start: utc(t, "2026-12-14T08:35:00Z"), End: utc(t, "2026-12-14T09:05:00Z"), GuestName: "Дарья", GuestEmail: "darya@example.com", CreatedAt: utc(t, "2026-12-10T08:00:00Z")})
+
+	got := decode[[]httpapi.Booking](api.get("/api/bookings").requireStatus(http.StatusOK))
+
+	if len(got) != 0 {
+		t.Errorf("got %d bookings, want none", len(got))
+	}
+}
+
+func TestListUpcomingBookingsWithoutBookings(t *testing.T) {
+	api := newTestAPI(t)
+
+	got := decode[[]httpapi.Booking](api.get("/api/bookings").requireStatus(http.StatusOK))
+
+	if len(got) != 0 {
+		t.Errorf("got %d bookings, want none", len(got))
+	}
+	if body := string(api.get("/api/bookings").body); body != "[]" && body != "[]\n" {
+		t.Errorf("body = %q, want an empty JSON array", body)
+	}
+}
+
+func TestBookingsOfAllEventTypesAreListedByStart(t *testing.T) {
+	api := newTestAPI(t)
+	api.seedEventTypes(intro, consultation, workshop)
+	api.createBooking(newBooking("workshop", "2026-12-16T11:00:00Z")).requireStatus(http.StatusCreated)
+	api.createBooking(newBooking("intro", "2026-12-15T07:00:00Z")).requireStatus(http.StatusCreated)
+	api.createBooking(newBooking("consultation", "2026-12-15T08:00:00Z")).requireStatus(http.StatusCreated)
+
+	got := decode[[]httpapi.Booking](api.get("/api/bookings").requireStatus(http.StatusOK))
+
+	var types []string
+	for _, b := range got {
+		types = append(types, b.EventTypeId)
+	}
+	if want := []string{"intro", "consultation", "workshop"}; !cmp.Equal(want, types) {
+		t.Errorf("event types = %v, want %v", types, want)
+	}
+}

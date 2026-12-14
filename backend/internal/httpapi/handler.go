@@ -134,6 +134,18 @@ func (s *server) CreateBooking(ctx context.Context, req CreateBookingRequestObje
 	return CreateBooking201JSONResponse(bookingToAPI(b)), nil
 }
 
+func (s *server) ListBookings(ctx context.Context, _ ListBookingsRequestObject) (ListBookingsResponseObject, error) {
+	bookings, err := s.svc.UpcomingBookings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp := make(ListBookings200JSONResponse, 0, len(bookings))
+	for _, b := range bookings {
+		resp = append(resp, bookingToAPI(b))
+	}
+	return resp, nil
+}
+
 func bookingToAPI(b booking.Booking) Booking {
 	return Booking{
 		Id:             b.ID,

@@ -10,6 +10,22 @@ tags:
   - name: bookings
 paths:
   /api/bookings:
+    get:
+      operationId: listBookings
+      summary: List upcoming bookings of all event types ordered by start
+      description: 'Upcoming means not ended yet: `endAt` is later than the current moment.'
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+      tags:
+        - bookings
     post:
       operationId: createBooking
       summary: Book a slot

@@ -232,6 +232,12 @@ interface EventTypes {
 @route("/bookings")
 @tag("bookings")
 interface Bookings {
+  /** Upcoming means not ended yet: `endAt` is later than the current moment. */
+  @summary("List upcoming bookings of all event types ordered by start")
+  @get
+  @operationId("listBookings")
+  list(): Booking[];
+
   /**
    * `404 event_type_not_found` when no event type has this id;
    * `422 slot_unavailable` when `startAt` is not a slot start by the schedule rules

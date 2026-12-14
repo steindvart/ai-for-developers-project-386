@@ -97,6 +97,9 @@ type Store interface {
 	// BookingsOverlapping returns the bookings of every event type that
 	// overlap the interval, ordered by start.
 	BookingsOverlapping(ctx context.Context, interval Interval) ([]Booking, error)
+	// BookingsEndingAfter returns the bookings of every event type that end
+	// later than the moment, ordered by start.
+	BookingsEndingAfter(ctx context.Context, moment time.Time) ([]Booking, error)
 }
 
 // Service performs the operations of guests and the owner.
@@ -194,6 +197,12 @@ func (s *Service) Book(ctx context.Context, nb NewBooking) (Booking, error) {
 		return Booking{}, err
 	}
 	return b, nil
+}
+
+// UpcomingBookings returns the bookings of every event type that have not
+// ended yet, ordered by start.
+func (s *Service) UpcomingBookings(ctx context.Context) ([]Booking, error) {
+	return s.store.BookingsEndingAfter(ctx, s.clock.Now())
 }
 
 func isSlotStart(slots []Interval, start time.Time) bool {
