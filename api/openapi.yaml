@@ -126,16 +126,15 @@ paths:
     get:
       operationId: getEventType
       summary: Get an event type
-      description: '`404 event_type_not_found` when no event type has this id.'
+      description: |-
+        `404 event_type_not_found` when no event type has this id, including an id
+        that could never name one.
       parameters:
         - name: id
           in: path
           required: true
           schema:
             type: string
-            minLength: 3
-            maxLength: 50
-            pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
       responses:
         '200':
           description: The request has succeeded.
@@ -143,12 +142,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EventType'
-        '400':
-          description: 'The request does not match the contract: `validation_error`.'
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
         '404':
           description: The requested resource does not exist.
           content:
@@ -161,16 +154,15 @@ paths:
     get:
       operationId: listEventTypeSlots
       summary: List free slots of an event type in the booking window
-      description: '`404 event_type_not_found` when no event type has this id.'
+      description: |-
+        `404 event_type_not_found` when no event type has this id, including an id
+        that could never name one.
       parameters:
         - name: id
           in: path
           required: true
           schema:
             type: string
-            minLength: 3
-            maxLength: 50
-            pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
       responses:
         '200':
           description: The request has succeeded.
@@ -178,12 +170,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EventTypeSlots'
-        '400':
-          description: 'The request does not match the contract: `validation_error`.'
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
         '404':
           description: The requested resource does not exist.
           content:

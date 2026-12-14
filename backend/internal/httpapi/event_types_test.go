@@ -62,24 +62,15 @@ func TestGetEventType(t *testing.T) {
 		}
 	})
 
-	t.Run("unknown id", func(t *testing.T) {
-		got := decode[httpapi.Problem](api.get("/api/event-types/missing").requireStatus(http.StatusNotFound))
+	for _, id := range []string{"missing", "Not_A_Slug", "a"} {
+		t.Run("unknown id "+id, func(t *testing.T) {
+			got := decode[httpapi.Problem](api.get("/api/event-types/" + id).requireStatus(http.StatusNotFound))
 
-		if got.Code != "event_type_not_found" {
-			t.Errorf("code = %q, want event_type_not_found", got.Code)
-		}
-	})
-
-	t.Run("id outside the contract", func(t *testing.T) {
-		got := decode[httpapi.Problem](api.get("/api/event-types/Not_A_Slug").requireStatus(http.StatusBadRequest))
-
-		if got.Code != "validation_error" {
-			t.Errorf("code = %q, want validation_error", got.Code)
-		}
-		if got.FieldErrors == nil || len(*got.FieldErrors) != 1 || (*got.FieldErrors)[0].Field != "id" {
-			t.Errorf("fieldErrors = %+v, want one error for field id", got.FieldErrors)
-		}
-	})
+			if got.Code != "event_type_not_found" {
+				t.Errorf("code = %q, want event_type_not_found", got.Code)
+			}
+		})
+	}
 }
 
 // createEventType sends POST /api/event-types with body as JSON.

@@ -279,10 +279,6 @@ export type GetEventTypeData = {
 
 export type GetEventTypeErrors = {
     /**
-     * The request does not match the contract: `validation_error`.
-     */
-    400: Problem;
-    /**
      * The requested resource does not exist.
      */
     404: Problem;
@@ -309,10 +305,6 @@ export type ListEventTypeSlotsData = {
 };
 
 export type ListEventTypeSlotsErrors = {
-    /**
-     * The request does not match the contract: `validation_error`.
-     */
-    400: Problem;
     /**
      * The requested resource does not exist.
      */

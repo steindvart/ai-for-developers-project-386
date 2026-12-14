@@ -246,12 +246,10 @@ function LoadFailed() {
   )
 }
 
-// Besides `event_type_not_found`, an id outside the contract (`validation_error`)
-// cannot name any event type either.
 function isNotFound(error: unknown) {
   if (typeof error !== 'object' || error === null) {
     return false
   }
   const { code } = error as Partial<Problem>
-  return code === 'event_type_not_found' || code === 'validation_error'
+  return code === 'event_type_not_found'
 }

@@ -123,7 +123,8 @@ export const getEventTypeQueryKey = (options: Options<GetEventTypeData>) => crea
 /**
  * Get an event type
  *
- * `404 event_type_not_found` when no event type has this id.
+ * `404 event_type_not_found` when no event type has this id, including an id
+ * that could never name one.
  */
 export const getEventTypeOptions = (options: Options<GetEventTypeData>) => queryOptions<GetEventTypeResponse, GetEventTypeError, GetEventTypeResponse, ReturnType<typeof getEventTypeQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -143,7 +144,8 @@ export const listEventTypeSlotsQueryKey = (options: Options<ListEventTypeSlotsDa
 /**
  * List free slots of an event type in the booking window
  *
- * `404 event_type_not_found` when no event type has this id.
+ * `404 event_type_not_found` when no event type has this id, including an id
+ * that could never name one.
  */
 export const listEventTypeSlotsOptions = (options: Options<ListEventTypeSlotsData>) => queryOptions<ListEventTypeSlotsResponse, ListEventTypeSlotsError, ListEventTypeSlotsResponse, ReturnType<typeof listEventTypeSlotsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

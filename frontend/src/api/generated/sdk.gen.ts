@@ -64,14 +64,16 @@ export const createEventType = <ThrowOnError extends boolean = false>(options: O
 /**
  * Get an event type
  *
- * `404 event_type_not_found` when no event type has this id.
+ * `404 event_type_not_found` when no event type has this id, including an id
+ * that could never name one.
  */
 export const getEventType = <ThrowOnError extends boolean = false>(options: Options<GetEventTypeData, ThrowOnError>): RequestResult<GetEventTypeResponses, GetEventTypeErrors, ThrowOnError> => (options.client ?? client).get<GetEventTypeResponses, GetEventTypeErrors, ThrowOnError>({ url: '/api/event-types/{id}', ...options });
 
 /**
  * List free slots of an event type in the booking window
  *
- * `404 event_type_not_found` when no event type has this id.
+ * `404 event_type_not_found` when no event type has this id, including an id
+ * that could never name one.
  */
 export const listEventTypeSlots = <ThrowOnError extends boolean = false>(options: Options<ListEventTypeSlotsData, ThrowOnError>): RequestResult<ListEventTypeSlotsResponses, ListEventTypeSlotsErrors, ThrowOnError> => (options.client ?? client).get<ListEventTypeSlotsResponses, ListEventTypeSlotsErrors, ThrowOnError>({ url: '/api/event-types/{id}/slots', ...options });
 

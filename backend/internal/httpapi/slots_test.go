@@ -97,9 +97,13 @@ func TestListEventTypeSlotsIgnoresBookingsOutsideTheWindow(t *testing.T) {
 func TestListEventTypeSlotsOfUnknownEventType(t *testing.T) {
 	api := newTestAPI(t)
 
-	got := decode[httpapi.Problem](api.get("/api/event-types/missing/slots").requireStatus(http.StatusNotFound))
+	for _, id := range []string{"missing", "Not_A_Slug", "a"} {
+		t.Run(id, func(t *testing.T) {
+			got := decode[httpapi.Problem](api.get("/api/event-types/" + id + "/slots").requireStatus(http.StatusNotFound))
 
-	if got.Code != "event_type_not_found" {
-		t.Errorf("code = %q, want event_type_not_found", got.Code)
+			if got.Code != "event_type_not_found" {
+				t.Errorf("code = %q, want event_type_not_found", got.Code)
+			}
+		})
 	}
 }

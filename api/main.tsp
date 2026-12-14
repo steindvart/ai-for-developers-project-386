@@ -215,18 +215,24 @@ interface EventTypes {
     @body body: EventType;
   } | BadRequest | Conflict;
 
-  /** `404 event_type_not_found` when no event type has this id. */
+  /**
+   * `404 event_type_not_found` when no event type has this id, including an id
+   * that could never name one.
+   */
   @summary("Get an event type")
   @get
   @operationId("getEventType")
-  read(@path id: EventType.id): EventType | BadRequest | NotFound;
+  read(@path id: string): EventType | NotFound;
 
-  /** `404 event_type_not_found` when no event type has this id. */
+  /**
+   * `404 event_type_not_found` when no event type has this id, including an id
+   * that could never name one.
+   */
   @summary("List free slots of an event type in the booking window")
   @get
   @route("{id}/slots")
   @operationId("listEventTypeSlots")
-  slots(@path id: EventType.id): EventTypeSlots | BadRequest | NotFound;
+  slots(@path id: string): EventTypeSlots | NotFound;
 }
 
 @route("/bookings")

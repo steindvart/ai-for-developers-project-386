@@ -173,28 +173,6 @@ test('a link to an unknown event type leads back to the list', async () => {
   ).toBeInTheDocument()
 })
 
-test('a link with an id that cannot exist is an unknown event type too', async () => {
-  server.use(
-    http.get('/api/event-types/Not_A_Slug', () =>
-      HttpResponse.json(
-        {
-          status: 400,
-          code: 'validation_error',
-          title: 'Request does not match the API contract',
-          detail: 'One or more values are invalid.',
-          fieldErrors: [{ field: 'id', message: "string doesn't match the regular expression" }],
-        } satisfies Problem,
-        { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
-      ),
-    ),
-  )
-  renderApp('/book/Not_A_Slug')
-
-  expect(
-    await screen.findByRole('heading', { level: 1, name: 'Такого типа встречи нет' }),
-  ).toBeInTheDocument()
-})
-
 const problemHeaders = { 'Content-Type': 'application/problem+json' }
 
 /** Picks Tuesday 15 December, 09:30 in Moscow, and fills the guest fields. */
