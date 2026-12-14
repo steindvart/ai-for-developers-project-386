@@ -26,7 +26,10 @@ local fast = new Mapping<String, Step> {
         fix = "pnpm --filter frontend run format"
     }
     ["typos"] = Builtins.typos
-    ["rumdl"] = Builtins.rumdl
+    // Vendored skills keep their upstream formatting.
+    ["rumdl"] = (Builtins.rumdl) {
+        exclude = List(".agents/**", ".claude/**", ".github/workflows/README.md")
+    }
     ["hadolint"] = Builtins.hadolint
     ["jactionlint"] = Builtins.jactionlint
     ["pkl"] = Builtins.pkl
