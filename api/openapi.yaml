@@ -1,0 +1,154 @@
+openapi: 3.0.0
+info:
+  title: Call booking API
+  version: 0.1.0
+  description: "Call booking: guests book free slots in the owner's calendar without sign-up."
+tags:
+  - name: health
+  - name: event-types
+paths:
+  /api/event-types:
+    get:
+      operationId: listEventTypes
+      summary: List event types ordered by title
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventType'
+      tags:
+        - event-types
+  /api/event-types/{id}:
+    get:
+      operationId: getEventType
+      summary: Get an event type
+      description: '`404 event_type_not_found` when no event type has this id.'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 50
+            pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventType'
+        '400':
+          description: 'The request does not match the contract: `validation_error`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - event-types
+  /api/health:
+    get:
+      operationId: getHealth
+      summary: Check that the service is up
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+      tags:
+        - health
+components:
+  schemas:
+    EventType:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - durationMinutes
+      properties:
+        id:
+          type: string
+          minLength: 3
+          maxLength: 50
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          description: Readable identifier chosen by the owner; part of the booking link.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 15
+          maximum: 240
+          multipleOf: 15
+          description: Call length; a multiple of the 15-minute slot step.
+      description: A call template the owner offers to guests.
+    FieldError:
+      type: object
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+          description: Path of the field, for example `title`.
+        message:
+          type: string
+      description: A field of the request that failed validation.
+    Health:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+      description: Liveness of the service.
+    Problem:
+      type: object
+      required:
+        - status
+        - code
+        - title
+        - detail
+      properties:
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code, repeated from the response.
+        code:
+          type: string
+          description: Machine-readable error code, for example `validation_error`.
+        title:
+          type: string
+          description: Short human-readable summary.
+        detail:
+          type: string
+          description: Explanation of this occurrence.
+        fieldErrors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+      description: Error body shared by every endpoint (RFC 9457 problem details).

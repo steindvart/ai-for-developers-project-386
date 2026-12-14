@@ -1,0 +1,103 @@
+import "@typespec/http";
+import "@typespec/openapi";
+import "@typespec/json-schema";
+
+using Http;
+using OpenAPI;
+
+/** Call booking: guests book free slots in the owner's calendar without sign-up. */
+@service(#{ title: "Call booking API" })
+@info(#{ version: "0.1.0" })
+@route("/api")
+namespace CallBooking;
+
+/** Liveness of the service. */
+model Health {
+  status: "ok";
+}
+
+/** A call template the owner offers to guests. */
+model EventType {
+  /** Readable identifier chosen by the owner; part of the booking link. */
+  @pattern("^[a-z0-9]+(-[a-z0-9]+)*$")
+  @minLength(3)
+  @maxLength(50)
+  id: string;
+
+  @minLength(1)
+  @maxLength(100)
+  title: string;
+
+  @minLength(1)
+  @maxLength(1000)
+  description: string;
+
+  /** Call length; a multiple of the 15-minute slot step. */
+  @minValue(15)
+  @maxValue(240)
+  @JsonSchema.multipleOf(15)
+  durationMinutes: int32;
+}
+
+/** A field of the request that failed validation. */
+model FieldError {
+  /** Path of the field, for example `title`. */
+  field: string;
+
+  message: string;
+}
+
+/** Error body shared by every endpoint (RFC 9457 problem details). */
+model Problem {
+  /** HTTP status code, repeated from the response. */
+  status: int32;
+
+  /** Machine-readable error code, for example `validation_error`. */
+  code: string;
+
+  /** Short human-readable summary. */
+  title: string;
+
+  /** Explanation of this occurrence. */
+  detail: string;
+
+  fieldErrors?: FieldError[];
+}
+
+/** Error response with a `Problem` body. */
+@error
+model ProblemResponse<Status extends int32> {
+  @statusCode statusCode: Status;
+  @header contentType: "application/problem+json";
+  @body body: Problem;
+}
+
+/** The request does not match the contract: `validation_error`. */
+model BadRequest is ProblemResponse<400>;
+
+/** The requested resource does not exist. */
+model NotFound is ProblemResponse<404>;
+
+@route("/health")
+@tag("health")
+interface HealthApi {
+  @summary("Check that the service is up")
+  @get
+  @operationId("getHealth")
+  get(): Health;
+}
+
+@route("/event-types")
+@tag("event-types")
+interface EventTypes {
+  @summary("List event types ordered by title")
+  @get
+  @operationId("listEventTypes")
+  list(): EventType[];
+
+  /** `404 event_type_not_found` when no event type has this id. */
+  @summary("Get an event type")
+  @get
+  @operationId("getEventType")
+  read(@path id: EventType.id): EventType | BadRequest | NotFound;
+}

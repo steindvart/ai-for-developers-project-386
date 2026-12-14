@@ -10,10 +10,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
+	"github.com/steindvart/ai-for-developers-project-386/backend/internal/booking"
 	"github.com/steindvart/ai-for-developers-project-386/backend/internal/httpapi"
+	"github.com/steindvart/ai-for-developers-project-386/backend/internal/storage/sqlite"
 )
 
 func main() {
@@ -27,20 +30,32 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	port := envOr("PORT", "8080")
+	dbPath := envOr("DATABASE_PATH", "data/app.db")
+
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o750); err != nil {
+		return fmt.Errorf("create database directory: %w", err)
+	}
+	store, err := sqlite.Open(ctx, dbPath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = store.Close() }()
+
+	handler, err := httpapi.NewHandler(booking.NewService(store))
+	if err != nil {
+		return err
 	}
 
 	srv := &http.Server{
 		Addr:              net.JoinHostPort("", port),
-		Handler:           httpapi.NewHandler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("listening", "addr", srv.Addr)
+		slog.Info("listening", "addr", srv.Addr, "database", dbPath)
 		errCh <- srv.ListenAndServe()
 	}()
 
@@ -56,4 +71,11 @@ func run() error {
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	return nil
+}
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
 }
