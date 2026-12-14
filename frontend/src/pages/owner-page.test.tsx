@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { expect, test } from 'vitest'
-import type { EventType, Problem } from '@/api/generated'
+import type { Booking, EventType, NewBooking, Problem } from '@/api/generated'
 import { renderApp } from '@/test/render-app'
 import { server } from '@/test/msw-server'
 
@@ -75,6 +75,128 @@ test('opens on upcoming bookings with a tab for event types', () => {
     'true',
   )
   expect(screen.getByRole('tab', { name: 'Типы встреч' })).toHaveAttribute('aria-selected', 'false')
+})
+
+// Bookings as GET /api/bookings answers: by start. The third one starts at
+// 00:30 on Wednesday in Moscow while it is still Tuesday in UTC.
+const upcoming: Booking[] = [
+  {
+    id: 'b1',
+    eventTypeId: 'intro',
+    eventTypeTitle: 'Знакомство',
+    startAt: '2026-12-15T07:00:00Z',
+    endAt: '2026-12-15T07:30:00Z',
+    guestName: 'Анна Петрова',
+    guestEmail: 'anna@example.com',
+    createdAt: '2026-12-14T09:05:00Z',
+  },
+  {
+    id: 'b2',
+    eventTypeId: 'consultation',
+    eventTypeTitle: 'Консультация',
+    startAt: '2026-12-15T11:00:00Z',
+    endAt: '2026-12-15T12:00:00Z',
+    guestName: 'Борис Иванов',
+    guestEmail: 'boris@example.com',
+    createdAt: '2026-12-14T09:10:00Z',
+  },
+  {
+    id: 'b3',
+    eventTypeId: 'workshop',
+    eventTypeTitle: 'Воркшоп',
+    startAt: '2026-12-15T21:30:00Z',
+    endAt: '2026-12-15T23:30:00Z',
+    guestName: 'Вера Смирнова',
+    guestEmail: 'vera@example.com',
+    createdAt: '2026-12-14T09:15:00Z',
+  },
+]
+
+test('lists upcoming bookings of all event types grouped by day in Moscow time', async () => {
+  server.use(http.get('/api/bookings', () => HttpResponse.json(upcoming)))
+
+  renderApp('/admin')
+
+  const panel = screen.getByRole('tabpanel', { name: 'Предстоящие бронирования' })
+  const tuesday = await within(panel).findByRole('region', { name: 'вт, 15 декабря' })
+  const tuesdayRows = within(tuesday).getAllByRole('listitem')
+  expect(tuesdayRows.map((row) => row.textContent)).toEqual([
+    '10:00–10:30ЗнакомствоАнна Петроваanna@example.com',
+    '14:00–15:00КонсультацияБорис Ивановboris@example.com',
+  ])
+  expect(within(tuesdayRows[0]).getByRole('link', { name: 'anna@example.com' })).toHaveAttribute(
+    'href',
+    'mailto:anna@example.com',
+  )
+  const wednesday = within(panel).getByRole('region', { name: 'ср, 16 декабря' })
+  const wednesdayRows = within(wednesday).getAllByRole('listitem')
+  expect(wednesdayRows.map((row) => row.textContent)).toEqual([
+    '00:30–02:30ВоркшопВера Смирноваvera@example.com',
+  ])
+  expect(within(panel).getAllByRole('region')).toHaveLength(2)
+})
+
+test('tells the owner when there are no upcoming bookings', async () => {
+  renderApp('/admin')
+
+  const panel = screen.getByRole('tabpanel', { name: 'Предстоящие бронирования' })
+
+  expect(await within(panel).findByText('Пока нет предстоящих бронирований.')).toBeInTheDocument()
+  expect(within(panel).queryByRole('region')).not.toBeInTheDocument()
+})
+
+test('tells the owner when the bookings cannot be loaded', async () => {
+  server.use(http.get('/api/bookings', () => new HttpResponse(null, { status: 500 })))
+
+  renderApp('/admin')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить бронирования')
+})
+
+test('a booking a guest makes is in the owner list after going back to the owner area', async () => {
+  const stored: Booking[] = []
+  server.use(
+    http.get('/api/bookings', () => HttpResponse.json(stored)),
+    http.post('/api/bookings', async ({ request }) => {
+      const body = (await request.json()) as NewBooking
+      const booking: Booking = {
+        id: 'b1',
+        eventTypeId: body.eventTypeId,
+        eventTypeTitle: 'Знакомство',
+        startAt: body.startAt,
+        endAt: '2026-12-15T07:00:00Z',
+        guestName: body.guestName,
+        guestEmail: body.guestEmail,
+        createdAt: '2026-12-14T09:05:00Z',
+      }
+      stored.push(booking)
+      return HttpResponse.json(booking, { status: 201 })
+    }),
+    http.get('/api/event-types', () => HttpResponse.json([intro])),
+    http.get('/api/event-types/intro', () => HttpResponse.json(intro)),
+    http.get('/api/event-types/intro/slots', () =>
+      HttpResponse.json({
+        timeZone: 'Europe/Moscow',
+        windowStart: '2026-12-13T21:00:00Z',
+        windowEnd: '2026-12-27T21:00:00Z',
+        slots: [{ startAt: '2026-12-15T06:30:00Z', endAt: '2026-12-15T07:00:00Z' }],
+      }),
+    ),
+  )
+  renderApp('/admin')
+  await screen.findByText('Пока нет предстоящих бронирований.')
+
+  await userEvent.click(screen.getByRole('link', { name: 'Записаться' }))
+  await userEvent.click(await screen.findByRole('link', { name: /Знакомство/ }))
+  await userEvent.click(await screen.findByRole('button', { name: '09:30' }))
+  await userEvent.type(screen.getByRole('textbox', { name: 'Имя' }), 'Анна Петрова')
+  await userEvent.type(screen.getByRole('textbox', { name: 'Email' }), 'anna@example.com')
+  await userEvent.click(screen.getByRole('button', { name: 'Забронировать' }))
+  await screen.findByRole('heading', { level: 1, name: 'Вы записаны' })
+  await userEvent.click(screen.getByRole('link', { name: 'Для владельца' }))
+
+  const day = await screen.findByRole('region', { name: 'вт, 15 декабря' })
+  expect(within(day).getByText('Анна Петрова')).toBeInTheDocument()
 })
 
 test('lists the owner event types', async () => {

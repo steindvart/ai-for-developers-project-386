@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react'
 import type { Booking, NewBooking, Problem, Slot } from '@/api/generated'
 import {
   createBookingMutation,
+  listBookingsQueryKey,
   listEventTypeSlotsQueryKey,
 } from '@/api/generated/@tanstack/react-query.gen'
 import { Button } from '@/components/ui/button'
@@ -50,8 +51,13 @@ export function BookingForm({
   const [slotGone, setSlotGone] = useState<string | null>(null)
   const mutation = useMutation({
     ...createBookingMutation(),
-    // Whatever the answer, the free time may have changed.
-    onSettled: () => invalidateAllSlots(queryClient),
+    // Whatever the answer, the free time may have changed; a new booking
+    // also joins the owner's upcoming list.
+    onSettled: () =>
+      Promise.all([
+        invalidateAllSlots(queryClient),
+        queryClient.invalidateQueries({ queryKey: listBookingsQueryKey() }),
+      ]),
   })
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

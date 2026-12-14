@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
-import type { EventType, Owner } from '@/api/generated'
+import type { Booking, EventType, Owner } from '@/api/generated'
 
 // The owner as GET /api/owner describes it: the fixed schedule rules of ADR 0004.
 export const owner: Owner = {
@@ -17,4 +17,5 @@ export const owner: Owner = {
 export const server = setupServer(
   http.get('/api/owner', () => HttpResponse.json(owner)),
   http.get('/api/event-types', () => HttpResponse.json([] satisfies EventType[])),
+  http.get('/api/bookings', () => HttpResponse.json([] satisfies Booking[])),
 )

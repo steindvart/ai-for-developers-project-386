@@ -3,6 +3,7 @@ import { CalendarClock, Clock, Link2, ListChecks } from 'lucide-react'
 import type { EventType } from '@/api/generated'
 import { listEventTypesOptions } from '@/api/generated/@tanstack/react-query.gen'
 import { EventTypeForm } from '@/components/event-type-form'
+import { UpcomingBookings } from '@/components/upcoming-bookings'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -37,14 +38,6 @@ export function OwnerPage() {
         </TabsContent>
       </Tabs>
     </section>
-  )
-}
-
-function UpcomingBookings() {
-  return (
-    <p className="rounded-xl border border-dashed p-6 text-muted-foreground">
-      Здесь появятся предстоящие бронирования всех типов встреч.
-    </p>
   )
 }
 
