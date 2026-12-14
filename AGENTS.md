@@ -23,3 +23,19 @@ All tools are pinned in `mise.toml`; tasks are listed by `mise tasks`.
 - Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`, `ci:`, `build:`), English subject in imperative mood. The `commit-msg` hook enforces it.
 - Fix the code when a linter fails. A lint exception is narrow (one path, one rule), carries a reason, and needs a human decision.
 - Human-facing docs (README, `docs/`) are written in Russian; code, comments, identifiers and commits in English.
+
+## Agent skills
+
+Engineering skills from `mattpocock/skills` live in `.agents/skills/` (Claude Code reads them through `.claude/skills/`), pinned in `skills-lock.json`. Work goes through one loop: `/wayfinder` or `/grill-with-docs` to agree on the task, `/to-spec` for the spec issue, `/to-tickets` to split it, `/implement-spec` with `/tdd` to build it.
+
+### Issue tracker
+
+GitHub Issues of `steindvart/ai-for-developers-project-386`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default roles, each label named after its role (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the repo root and decisions in `docs/adr/`. See `docs/agents/domain.md`.
