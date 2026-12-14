@@ -126,3 +126,28 @@ E2E_PORT=$(node -e 'const s = require("node:net").createServer().listen(0, "127.
 export E2E_PORT E2E_DATABASE_PATH="$tmp/app.db"
 pnpm --filter e2e test
 """
+
+[tasks."e2e:docker"]
+description = "Build the Docker image and run the Playwright scenarios against a container"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+image=call-booking:e2e
+docker build --tag "$image" .
+container=$(docker run --detach --rm --publish 127.0.0.1::8080 "$image")
+cleanup() {
+  status=$?
+  if [ "$status" -ne 0 ]; then docker logs "$container" || true; fi
+  docker stop "$container" >/dev/null || true
+  exit "$status"
+}
+trap cleanup EXIT
+base_url="http://$(docker port "$container" 8080/tcp | head -n 1)"
+for _ in $(seq 60); do
+  curl --silent --fail "$base_url/api/health" >/dev/null && break
+  sleep 0.5
+done
+curl --silent --show-error --fail "$base_url/api/health"
+echo
+E2E_BASE_URL="$base_url" pnpm --filter e2e test
+"""
