@@ -36,7 +36,12 @@ depends = ["backend"]
 
 [tasks.setup]
 description = "Install dependencies and the git hooks"
-run = ["pnpm install --frozen-lockfile", "go -C backend mod download", "hk install"]
+run = [
+  "pnpm install --frozen-lockfile",
+  "go -C backend mod download",
+  "pnpm --filter e2e exec playwright install chromium",
+  "hk install",
+]
 
 [tasks.dev]
 description = "Start backend (:8080) and frontend (:5173) in the background"
@@ -105,3 +110,19 @@ run = [
   "pnpm --filter frontend build",
   "go -C backend build -o bin/server ./cmd/server",
 ]
+
+# The browser scenarios in e2e/ against the real server and a fresh database.
+# Free ports come from the OS, so a running `mise run dev` does not get in the way.
+[tasks.e2e]
+description = "Build the app and run the Playwright scenarios against the local server"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+pnpm --filter frontend exec vite build --logLevel warn
+go -C backend build -o bin/server ./cmd/server
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+E2E_PORT=$(node -e 'const s = require("node:net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close() })')
+export E2E_PORT E2E_DATABASE_PATH="$tmp/app.db"
+pnpm --filter e2e test
+"""

@@ -17,13 +17,13 @@ local fast = new Mapping<String, Step> {
     }
     ["oxlint"] {
         glob = List("frontend/**/*.{ts,tsx}", "e2e/**/*.ts")
-        check = "pnpm --filter frontend exec oxlint --deny-warnings"
-        fix = "pnpm --filter frontend exec oxlint --fix"
+        check = "pnpm --filter frontend --filter e2e exec oxlint --deny-warnings"
+        fix = "pnpm --filter frontend --filter e2e exec oxlint --fix"
     }
     ["oxfmt"] {
-        glob = List("frontend/**/*.{ts,tsx,css,json}")
-        check = "pnpm --filter frontend run format:check"
-        fix = "pnpm --filter frontend run format"
+        glob = List("frontend/**/*.{ts,tsx,css,json}", "e2e/**/*.{ts,json}")
+        check = "pnpm --filter frontend --filter e2e run format:check"
+        fix = "pnpm --filter frontend --filter e2e run format"
     }
     ["typos"] = Builtins.typos
     // Vendored skills keep their upstream formatting.
@@ -38,8 +38,8 @@ local fast = new Mapping<String, Step> {
 // Whole-project checks: type check and tests.
 local slow = new Mapping<String, Step> {
     ["tsc"] {
-        glob = List("frontend/**/*.{ts,tsx}", "frontend/tsconfig*.json")
-        check = "pnpm --filter frontend run typecheck"
+        glob = List("frontend/**/*.{ts,tsx}", "frontend/tsconfig*.json", "e2e/**/*.ts", "e2e/tsconfig.json")
+        check = "pnpm --filter frontend --filter e2e run typecheck"
     }
     ["go-test"] {
         glob = List("**/*")
@@ -49,6 +49,12 @@ local slow = new Mapping<String, Step> {
     ["vitest"] {
         glob = List("frontend/**")
         check = "pnpm --filter frontend run test"
+    }
+    // The browser scenarios; they wait for the unit tests to keep the machine quiet.
+    ["e2e"] {
+        glob = List("**/*")
+        depends = List("go-test", "vitest")
+        check = "mise run e2e"
     }
 }
 
