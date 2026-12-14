@@ -52,7 +52,17 @@ local slow = new Mapping<String, Step> {
     }
 }
 
-local all = (fast) {
+// Runs first and alone: it rewrites the files the other steps read.
+local generated = new Mapping<String, Step> {
+    ["gen-check"] {
+        exclusive = true
+        check = "mise run gen:check"
+        fix = "mise run gen"
+    }
+}
+
+local all = (generated) {
+    ...fast
     ...slow
 }
 

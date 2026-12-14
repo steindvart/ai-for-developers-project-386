@@ -47,6 +47,34 @@ run = "echo 'Frontend: http://localhost:5173  API: http://localhost:8080/api'"
 description = "Stop the development servers"
 run = "mise daemons stop"
 
+[tasks.gen]
+description = "Regenerate the contract chain: TypeSpec -> OpenAPI -> Go server and TypeScript client"
+run = [
+  "pnpm --filter api run build",
+  "go -C backend generate ./...",
+  "pnpm --filter api run gen:client",
+]
+
+# Compares content before and after `gen`, so uncommitted regenerated files
+# pass locally while a hand edit or a stale file fails here and in CI.
+[tasks."gen:check"]
+description = "Fail when generated files differ from what `mise run gen` produces"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+paths=(api/openapi.yaml backend/internal/httpapi/api.gen.go frontend/src/api/generated)
+snapshot() { find "${paths[@]}" -type f -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum; }
+before=$(snapshot)
+mise run gen >/dev/null
+after=$(snapshot)
+if [ "$before" != "$after" ]; then
+  echo "Generated files changed after 'mise run gen'. They are never edited by hand:"
+  diff <(echo "$before") <(echo "$after") | sed -n 's/^[<>] [0-9a-f]*  /  /p' | sort -u
+  echo "Edit api/main.tsp instead, run 'mise run gen' and commit the result."
+  exit 1
+fi
+"""
+
 [tasks."test:backend"]
 description = "Go unit and integration tests"
 run = "go -C backend test -race -count=1 ./..."

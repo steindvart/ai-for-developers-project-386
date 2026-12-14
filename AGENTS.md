@@ -10,10 +10,12 @@ All tools are pinned in `mise.toml`; tasks are listed by `mise tasks`.
 - `mise run dev` – backend on :8080 and Vite on :5173 as background daemons; `mise run dev:stop` stops them, `mise daemons logs` shows output.
 - `mise run check` – every check CI runs (linters, formatters, type check, all tests). Green `check` is the definition of done for any change.
 - `mise run fix` – apply autofixes.
+- `mise run gen` – regenerate the contract chain: `api/main.tsp` → `api/openapi.yaml` → Go server and TypeScript client. The `gen-check` step of `mise run check` fails when generated files differ from its output.
 - `mise run test:backend` / `mise run test:frontend` – one side only.
 
 ## Layout
 
+- `api/` – TypeSpec contract (`main.tsp`), the source of truth for the API; also runs the client generator, which needs TypeScript 6.
 - `backend/` – Go module. `cmd/server` is the entry point, `internal/` holds the packages.
 - `frontend/` – React 19 + Vite + TypeScript, shadcn/ui components in `src/components/ui`.
 - `hk.pkl` – git hooks and the step list behind `mise run check`.
@@ -23,6 +25,7 @@ All tools are pinned in `mise.toml`; tasks are listed by `mise tasks`.
 - Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`, `ci:`, `build:`), English subject in imperative mood. The `commit-msg` hook enforces it.
 - A commit that implements a ticket ends its subject with the ticket number: `feat: book a free slot (#12)`.
 - Code follows `docs/CODING_STANDARDS.md`; read it before writing code.
+- Generated files change only through `mise run gen`, never by hand: `api/openapi.yaml`, `backend/internal/httpapi/api.gen.go`, `frontend/src/api/generated/`. To change the API, edit `api/main.tsp`.
 - Fix the code when a linter fails. A lint exception is narrow (one path, one rule), carries a reason, and needs a human decision.
 - Human-facing docs (README, `docs/adr/`, `GLOSSARY.md`) and issues are written in Russian; agent-facing docs (`AGENTS.md`, `docs/agents/`, `docs/CODING_STANDARDS.md`), code, comments, identifiers and commits in English.
 - `pnpm-lock.yaml` lives at the repo root: commit it together with any `package.json` change.
