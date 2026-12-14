@@ -12,12 +12,15 @@ All tools are pinned in `mise.toml`; tasks are listed by `mise tasks`.
 - `mise run fix` – apply autofixes.
 - `mise run gen` – regenerate the contract chain: `api/main.tsp` → `api/openapi.yaml` → Go server and TypeScript client. The `gen-check` step of `mise run check` fails when generated files differ from its output.
 - `mise run test:backend` / `mise run test:frontend` – one side only.
+- `mise run e2e` – Playwright scenarios against a freshly built server on a free port with a temporary database (also a step of `check`). `mise run e2e:docker` runs them against a container of the root `Dockerfile`.
 
 ## Layout
 
 - `api/` – TypeSpec contract (`main.tsp`), the source of truth for the API; also runs the client generator, which needs TypeScript 6.
 - `backend/` – Go module. `cmd/server` is the entry point, `internal/` holds the packages.
 - `frontend/` – React 19 + Vite + TypeScript, shadcn/ui components in `src/components/ui`.
+- `e2e/` – Playwright scenarios; tests share one calendar, so they run one at a time.
+- `Dockerfile` – the single image: the server serves `/api` and the frontend build from `STATIC_DIR`.
 - `hk.pkl` – git hooks and the step list behind `mise run check`.
 
 ## Rules
