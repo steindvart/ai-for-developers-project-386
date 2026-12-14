@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, Clock, Link2, ListChecks } from 'lucide-react'
 import type { EventType } from '@/api/generated'
-import { listEventTypesOptions } from '@/api/generated/@tanstack/react-query.gen'
+import { getOwnerOptions, listEventTypesOptions } from '@/api/generated/@tanstack/react-query.gen'
 import { EventTypeForm } from '@/components/event-type-form'
 import { UpcomingBookings } from '@/components/upcoming-bookings'
 import { Badge } from '@/components/ui/badge'
@@ -42,6 +42,7 @@ export function OwnerPage() {
 }
 
 function EventTypesTab() {
+  const owner = useQuery(getOwnerOptions())
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <EventTypeList />
@@ -55,7 +56,15 @@ function EventTypesTab() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <EventTypeForm />
+          {owner.isError ? (
+            <p role="alert" className="text-destructive">
+              Не удалось загрузить правила расписания. Обновите страницу или попробуйте позже.
+            </p>
+          ) : owner.isPending ? (
+            <p className="text-muted-foreground">Загружаем правила расписания…</p>
+          ) : (
+            <EventTypeForm owner={owner.data} />
+          )}
         </CardContent>
       </Card>
     </div>

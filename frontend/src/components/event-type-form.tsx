@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CircleCheck, Loader2, Plus } from 'lucide-react'
 import { type FormEvent, useRef, useState } from 'react'
-import type { EventType, Problem } from '@/api/generated'
+import type { EventType, Owner, Problem } from '@/api/generated'
 import {
   createEventTypeMutation,
   listEventTypesQueryKey,
@@ -15,22 +15,43 @@ import { formatDuration } from '@/lib/duration'
 
 type FieldName = keyof EventType
 
-const durations = Array.from({ length: 16 }, (_, i) => (i + 1) * 15)
-const defaultDuration = 30
+const preferredDuration = 30
+
+/** Durations the schedule rules allow, from the shortest on the slot step. */
+function allowedDurations(owner: Owner) {
+  const durations: number[] = []
+  for (
+    let minutes = owner.minEventTypeDurationMinutes;
+    minutes <= owner.maxEventTypeDurationMinutes;
+    minutes += owner.slotStepMinutes
+  ) {
+    durations.push(minutes)
+  }
+  return durations
+}
 
 // The server explains errors for developers; the owner reads what each field expects.
-const invalidFieldMessages: Record<FieldName, string> = {
-  id: 'Используйте строчные латинские буквы, цифры и дефисы между ними: от 3 до 50 символов.',
-  title: 'Введите название до 100 символов.',
-  description: 'Введите описание до 1000 символов.',
-  durationMinutes: 'Выберите длительность от 15 до 240 минут, кратную 15.',
+function invalidFieldMessages(owner: Owner): Record<FieldName, string> {
+  return {
+    id: 'Используйте строчные латинские буквы, цифры и дефисы между ними: от 3 до 50 символов.',
+    title: 'Введите название до 100 символов.',
+    description: 'Введите описание до 1000 символов.',
+    durationMinutes: `Выберите длительность от ${owner.minEventTypeDurationMinutes} до ${owner.maxEventTypeDurationMinutes} минут, кратную ${owner.slotStepMinutes}.`,
+  }
 }
 const takenIdMessage = 'Этот id уже занят. Выберите другой.'
 const failedMessage = 'Не удалось создать тип встречи. Попробуйте ещё раз.'
 
 type FieldErrors = Partial<Record<FieldName, string>>
 
-export function EventTypeForm() {
+type EventTypeFormProps = {
+  /** The owner whose schedule rules bound the durations. */
+  owner: Owner
+}
+
+export function EventTypeForm({ owner }: EventTypeFormProps) {
+  const durations = allowedDurations(owner)
+  const defaultDuration = durations.includes(preferredDuration) ? preferredDuration : durations[0]
   const queryClient = useQueryClient()
   const formRef = useRef<HTMLFormElement>(null)
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -62,7 +83,7 @@ export function EventTypeForm() {
           setCreatedTitle(created.title)
         },
         onError: (error) => {
-          const fieldErrors = fieldErrorsFor(error)
+          const fieldErrors = fieldErrorsFor(error, invalidFieldMessages(owner))
           setErrors(fieldErrors)
           if (Object.keys(fieldErrors).length === 0) {
             setFormError(failedMessage)
@@ -176,7 +197,7 @@ export function EventTypeForm() {
   )
 }
 
-function fieldErrorsFor(error: unknown): FieldErrors {
+function fieldErrorsFor(error: unknown, messages: Record<FieldName, string>): FieldErrors {
   if (!isProblem(error)) {
     return {}
   }
@@ -185,8 +206,8 @@ function fieldErrorsFor(error: unknown): FieldErrors {
   }
   const errors: FieldErrors = {}
   for (const { field } of error.fieldErrors ?? []) {
-    if (field in invalidFieldMessages) {
-      errors[field as FieldName] = invalidFieldMessages[field as FieldName]
+    if (field in messages) {
+      errors[field as FieldName] = messages[field as FieldName]
     }
   }
   return errors

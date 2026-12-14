@@ -121,6 +121,14 @@ export type Owner = {
      */
     slotStepMinutes: number;
     /**
+     * Shortest event type duration; durations are multiples of `slotStepMinutes`.
+     */
+    minEventTypeDurationMinutes: number;
+    /**
+     * Longest event type duration.
+     */
+    maxEventTypeDurationMinutes: number;
+    /**
      * Calendar days in the booking window, today included.
      */
     bookingWindowDays: number;

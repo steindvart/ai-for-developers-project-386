@@ -9,6 +9,8 @@ export const owner: Owner = {
   workingDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'],
   workingHours: { start: '09:00', end: '18:00' },
   slotStepMinutes: 15,
+  minEventTypeDurationMinutes: 15,
+  maxEventTypeDurationMinutes: 240,
   bookingWindowDays: 14,
 }
 

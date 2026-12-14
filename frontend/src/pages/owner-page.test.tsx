@@ -2,9 +2,9 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { expect, test } from 'vitest'
-import type { Booking, EventType, NewBooking, Problem } from '@/api/generated'
+import type { Booking, EventType, NewBooking, Owner, Problem } from '@/api/generated'
 import { renderApp } from '@/test/render-app'
-import { server } from '@/test/msw-server'
+import { owner, server } from '@/test/msw-server'
 
 const intro: EventType = {
   id: 'intro',
@@ -48,6 +48,8 @@ function problem(body: Problem) {
 async function openEventTypesTab() {
   renderApp('/admin')
   await userEvent.click(screen.getByRole('tab', { name: 'Типы встреч' }))
+  // The form waits for the schedule rules that bound the durations.
+  await screen.findByRole('combobox', { name: 'Длительность' })
   return screen.getByRole('tabpanel', { name: 'Типы встреч' })
 }
 
@@ -222,7 +224,22 @@ test('tells the owner when there are no event types yet', async () => {
   expect(await within(panel).findByText('Пока нет ни одного типа встречи.')).toBeInTheDocument()
 })
 
-test('offers durations from 15 to 240 minutes in 15-minute steps', async () => {
+// Schedule rules other than the fixed ones, so the form shows it reads them.
+function serveOtherDurationBounds() {
+  server.use(
+    http.get('/api/owner', () =>
+      HttpResponse.json({
+        ...owner,
+        slotStepMinutes: 30,
+        minEventTypeDurationMinutes: 30,
+        maxEventTypeDurationMinutes: 120,
+      } satisfies Owner),
+    ),
+  )
+}
+
+test('offers durations within the owner bounds on the slot step', async () => {
+  serveOtherDurationBounds()
   serveEventTypes([])
   await openEventTypesTab()
 
@@ -230,8 +247,29 @@ test('offers durations from 15 to 240 minutes in 15-minute steps', async () => {
     'option',
   )
 
-  expect(options.map((option) => option.getAttribute('value'))).toEqual(
-    Array.from({ length: 16 }, (_, i) => String((i + 1) * 15)),
+  expect(options.map((option) => option.getAttribute('value'))).toEqual(['30', '60', '90', '120'])
+})
+
+test('explains a rejected duration with the owner bounds', async () => {
+  serveOtherDurationBounds()
+  server.use(
+    http.post('/api/event-types', () =>
+      problem({
+        status: 400,
+        code: 'validation_error',
+        title: 'Request does not match the API contract',
+        detail: 'One or more values are invalid.',
+        fieldErrors: [{ field: 'durationMinutes', message: 'number must be at most 120' }],
+      }),
+    ),
+  )
+  await openEventTypesTab()
+
+  await fillForm({ id: 'intro', title: 'Знакомство', description: 'Созвон', duration: '30' })
+  await userEvent.click(screen.getByRole('button', { name: 'Создать тип встречи' }))
+
+  expect(await screen.findByRole('combobox', { name: 'Длительность' })).toHaveAccessibleDescription(
+    'Выберите длительность от 30 до 120 минут, кратную 30.',
   )
 })
 

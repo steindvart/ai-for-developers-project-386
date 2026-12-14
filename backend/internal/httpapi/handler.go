@@ -104,8 +104,10 @@ func (s *server) GetOwner(context.Context, GetOwnerRequestObject) (GetOwnerRespo
 			Start: timeOfDay(booking.WorkingHoursStart),
 			End:   timeOfDay(booking.WorkingHoursEnd),
 		},
-		SlotStepMinutes:   int32(booking.SlotStep / time.Minute),
-		BookingWindowDays: booking.BookingWindowDays,
+		SlotStepMinutes:             int32(booking.SlotStep / time.Minute),
+		MinEventTypeDurationMinutes: int32(booking.MinEventTypeDuration / time.Minute),
+		MaxEventTypeDurationMinutes: int32(booking.MaxEventTypeDuration / time.Minute),
+		BookingWindowDays:           booking.BookingWindowDays,
 	}, nil
 }
 

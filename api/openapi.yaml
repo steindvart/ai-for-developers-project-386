@@ -365,6 +365,8 @@ components:
         - workingDays
         - workingHours
         - slotStepMinutes
+        - minEventTypeDurationMinutes
+        - maxEventTypeDurationMinutes
         - bookingWindowDays
       properties:
         name:
@@ -383,6 +385,14 @@ components:
           type: integer
           format: int32
           description: Interval between possible slot starts.
+        minEventTypeDurationMinutes:
+          type: integer
+          format: int32
+          description: Shortest event type duration; durations are multiples of `slotStepMinutes`.
+        maxEventTypeDurationMinutes:
+          type: integer
+          format: int32
+          description: Longest event type duration.
         bookingWindowDays:
           type: integer
           format: int32

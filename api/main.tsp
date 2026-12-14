@@ -74,6 +74,12 @@ model Owner {
   /** Interval between possible slot starts. */
   slotStepMinutes: int32;
 
+  /** Shortest event type duration; durations are multiples of `slotStepMinutes`. */
+  minEventTypeDurationMinutes: int32;
+
+  /** Longest event type duration. */
+  maxEventTypeDurationMinutes: int32;
+
   /** Calendar days in the booking window, today included. */
   bookingWindowDays: int32;
 }
