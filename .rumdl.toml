@@ -1,0 +1,11 @@
+[global]
+# Prose is written one paragraph per line; long lines are expected.
+disable = ["MD013"]
+exclude = [".github/workflows/README.md", "**/node_modules/**", "frontend/src/api/generated/**"]
+
+[MD033]
+allowed-elements = ["details", "summary", "br"]
+
+[per-file-ignores]
+# CLAUDE.md only imports AGENTS.md.
+"CLAUDE.md" = ["MD041"]

@@ -1,12 +1,11 @@
 # Календарь звонков
 
-
 [![hexlet-check](https://github.com/steindvart/ai-for-developers-project-386/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/steindvart/ai-for-developers-project-386/actions)
 
 Сервис записи на звонок по мотивам Cal.com. Владелец календаря публикует типы встреч, гость выбирает свободное время и записывается без регистрации.
 
-Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
-Как это должно работать: https://files.hexlet.app/a/2ipc5m
+Учебный проект Хекслета: <https://ru.hexlet.io/programs/ai-for-developers>
+Как это должно работать: <https://files.hexlet.app/a/2ipc5m>
 
 ## Сценарий
 

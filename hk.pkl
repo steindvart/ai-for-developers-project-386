@@ -1,0 +1,77 @@
+amends "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Builtins.pkl"
+
+// Fast checks on staged files: formatters, linters, spelling.
+local fast = new Mapping<String, Step> {
+    ["golangci-lint"] {
+        glob = List("**/*.go", ".golangci.yml", "go.mod")
+        dir = "backend"
+        check = "golangci-lint run ./..."
+        fix = "golangci-lint run --fix ./..."
+    }
+    ["gomod-tidy"] {
+        glob = List("go.mod", "go.sum", "**/*.go")
+        dir = "backend"
+        check = "go mod tidy -diff"
+        fix = "go mod tidy"
+    }
+    ["oxlint"] {
+        glob = List("frontend/**/*.{ts,tsx}", "e2e/**/*.ts")
+        check = "pnpm --filter frontend exec oxlint --deny-warnings"
+        fix = "pnpm --filter frontend exec oxlint --fix"
+    }
+    ["oxfmt"] {
+        glob = List("frontend/**/*.{ts,tsx,css,json}")
+        check = "pnpm --filter frontend run format:check"
+        fix = "pnpm --filter frontend run format"
+    }
+    ["typos"] = Builtins.typos
+    ["rumdl"] = Builtins.rumdl
+    ["hadolint"] = Builtins.hadolint
+    ["jactionlint"] = Builtins.jactionlint
+    ["pkl"] = Builtins.pkl
+}
+
+// Whole-project checks: type check and tests.
+local slow = new Mapping<String, Step> {
+    ["tsc"] {
+        glob = List("frontend/**/*.{ts,tsx}", "frontend/tsconfig*.json")
+        check = "pnpm --filter frontend run typecheck"
+    }
+    ["go-test"] {
+        glob = List("**/*")
+        dir = "backend"
+        check = "go test -race -count=1 ./..."
+    }
+    ["vitest"] {
+        glob = List("frontend/**")
+        check = "pnpm --filter frontend run test"
+    }
+}
+
+local all = (fast) {
+    ...slow
+}
+
+hooks {
+    ["pre-commit"] {
+        fix = true
+        stash = "git"
+        steps = fast
+    }
+    ["commit-msg"] {
+        steps {
+            ["conventional-commit"] = Builtins.check_conventional_commit
+        }
+    }
+    ["pre-push"] {
+        steps = all
+    }
+    ["check"] {
+        steps = all
+    }
+    ["fix"] {
+        fix = true
+        steps = all
+    }
+}

@@ -1,0 +1,79 @@
+# One toolchain for developers, git hooks and CI: `mise install`, then `mise run setup`.
+min_version = "2026.10.21"
+
+[settings]
+experimental = true
+
+[tools]
+go = "1.27.5"
+node = "26.15.0"
+pnpm = "12.29.0"
+golangci-lint = "2.16.0"
+hk = "2.16.0"
+pkl = "0.33.1"
+pitchfork = "2.38.0"
+typos = "1.53.0"
+rumdl = "0.4.2"
+hadolint = "2.16.1"
+jactionlint = "2.7.1"
+shellcheck = "0.12.0"
+
+[env]
+PORT = "8080"
+
+[hooks]
+enter = "test -d node_modules || echo 'Run: mise run setup'"
+
+# Development servers. `mise run dev` starts both and waits until they answer.
+[daemons.backend]
+run = "exec go -C backend run ./cmd/server"
+ready_port = 8080
+
+[daemons.frontend]
+run = "exec pnpm --filter frontend dev --host 127.0.0.1 --port 5173 --strictPort"
+ready_port = 5173
+depends = ["backend"]
+
+[tasks.setup]
+description = "Install dependencies and the git hooks"
+run = ["pnpm install --frozen-lockfile", "go -C backend mod download", "hk install"]
+
+[tasks.dev]
+description = "Start backend (:8080) and frontend (:5173) in the background"
+daemons = ["backend", "frontend"]
+run = "echo 'Frontend: http://localhost:5173  API: http://localhost:8080/api'"
+
+[tasks."dev:stop"]
+description = "Stop the development servers"
+run = "mise daemons stop"
+
+[tasks."test:backend"]
+description = "Go unit and integration tests"
+run = "go -C backend test -race -count=1 ./..."
+
+[tasks."test:frontend"]
+description = "Vitest component tests"
+run = "pnpm --filter frontend test"
+
+[tasks.test]
+description = "All unit and integration tests"
+depends = ["test:backend", "test:frontend"]
+
+[tasks.lint]
+description = "Linters, formatters and type checks without fixes"
+run = "hk check --all"
+
+[tasks.check]
+description = "Every check CI runs: linters, type checks and tests"
+run = "hk check --all"
+
+[tasks.fix]
+description = "Apply automatic fixes"
+run = "hk fix --all"
+
+[tasks.build]
+description = "Build the frontend bundle and the server binary"
+run = [
+  "pnpm --filter frontend build",
+  "go -C backend build -o bin/server ./cmd/server",
+]
