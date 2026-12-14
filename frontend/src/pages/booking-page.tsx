@@ -2,12 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Clock } from 'lucide-react'
 import type { EventType } from '@/api/generated'
 import { listEventTypesOptions } from '@/api/generated/@tanstack/react-query.gen'
-
-const minutes = new Intl.NumberFormat('ru-RU', {
-  style: 'unit',
-  unit: 'minute',
-  unitDisplay: 'short',
-})
+import { formatDuration } from '@/lib/duration'
 
 export function BookingPage() {
   return (
@@ -59,7 +54,7 @@ function EventTypeCard({ eventType }: { eventType: EventType }) {
       <p className="text-sm text-muted-foreground">{eventType.description}</p>
       <p className="mt-auto flex items-center gap-2 text-sm">
         <Clock className="size-4 text-primary" aria-hidden />
-        {minutes.format(eventType.durationMinutes)}
+        {formatDuration(eventType.durationMinutes)}
       </p>
     </li>
   )
