@@ -1,23 +1,36 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, CalendarCheck, Clock, Globe } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, CalendarDays, CircleCheck, Clock, Globe, Mail, Video } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import type { EventType, Owner, Problem, Slot } from '@/api/generated'
+import type { Booking, EventType, Owner, Problem, Slot } from '@/api/generated'
 import {
   getEventTypeOptions,
   getOwnerOptions,
   listEventTypeSlotsOptions,
 } from '@/api/generated/@tanstack/react-query.gen'
+import { BookingForm } from '@/components/booking-form'
 import { SlotPicker } from '@/components/slot-picker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
 import { formatDuration } from '@/lib/duration'
 import { dayKey, formatDay, formatTime, timeZoneNote } from '@/lib/owner-time'
 
-/** The guest picks a free slot of one event type, reached by its booking link. */
+/**
+ * The guest picks a free slot of one event type, reached by its booking link,
+ * and books it.
+ */
 export function EventTypeBookingPage() {
   const { eventTypeId = '' } = useParams()
+  const [booking, setBooking] = useState<Booking | null>(null)
   const eventType = useQuery({
     ...getEventTypeOptions({ path: { id: eventTypeId } }),
     // An unknown id stays unknown: show the message at once instead of retrying.
@@ -30,6 +43,15 @@ export function EventTypeBookingPage() {
   }
   if (eventType.isPending) {
     return <p className="text-muted-foreground">Загружаем тип встречи…</p>
+  }
+  if (booking && owner.data) {
+    return (
+      <BookingConfirmation
+        booking={booking}
+        timeZone={owner.data.timeZone}
+        onBookAnother={() => setBooking(null)}
+      />
+    )
   }
 
   return (
@@ -58,7 +80,7 @@ export function EventTypeBookingPage() {
             {owner.isError ? (
               <LoadFailed />
             ) : (
-              <FreeTime eventTypeId={eventTypeId} owner={owner.data} />
+              <FreeTime eventTypeId={eventTypeId} owner={owner.data} onBooked={setBooking} />
             )}
           </CardContent>
         </Card>
@@ -85,9 +107,22 @@ function EventTypeSummary({ eventType, owner }: { eventType: EventType; owner?: 
   )
 }
 
-function FreeTime({ eventTypeId, owner }: { eventTypeId: string; owner?: Owner }) {
+type FreeTimeProps = {
+  eventTypeId: string
+  owner?: Owner
+  onBooked: (booking: Booking) => void
+}
+
+function FreeTime({ eventTypeId, owner, onBooked }: FreeTimeProps) {
   const slots = useQuery(listEventTypeSlotsOptions({ path: { id: eventTypeId } }))
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null)
+  // Once open, the form stays even when its slot is lost, so typed values survive.
+  const [formOpen, setFormOpen] = useState(false)
+
+  function selectSlot(slot: Slot) {
+    setSelectedSlot(slot)
+    setFormOpen(true)
+  }
 
   if (slots.isError) {
     return <LoadFailed />
@@ -102,23 +137,90 @@ function FreeTime({ eventTypeId, owner }: { eventTypeId: string; owner?: Owner }
         timeZone={owner.timeZone}
         workingDays={owner.workingDays}
         selectedSlot={selectedSlot}
-        onSelectSlot={setSelectedSlot}
+        onSelectSlot={selectSlot}
       />
-      {selectedSlot && <SelectedSlot slot={selectedSlot} timeZone={owner.timeZone} />}
+      {formOpen && (
+        <>
+          <Separator />
+          <BookingForm
+            eventTypeId={eventTypeId}
+            slot={selectedSlot}
+            timeZone={owner.timeZone}
+            onBooked={onBooked}
+            onSlotGone={() => setSelectedSlot(null)}
+          />
+        </>
+      )}
     </div>
   )
 }
 
-function SelectedSlot({ slot, timeZone }: { slot: Slot; timeZone: string }) {
+type BookingConfirmationProps = {
+  booking: Booking
+  /** The owner time zone: the date and time render in it. */
+  timeZone: string
+  onBookAnother: () => void
+}
+
+function BookingConfirmation({ booking, timeZone, onBookAnother }: BookingConfirmationProps) {
+  const day = dayKey(booking.startAt, timeZone)
   return (
-    <p
-      role="status"
-      className="flex items-center gap-2 rounded-lg bg-muted px-4 py-3 text-sm font-medium"
-    >
-      <CalendarCheck className="size-4 text-primary" aria-hidden />
-      Выбрано: {formatDay(dayKey(slot.startAt, timeZone), 'medium')},{' '}
-      {formatTime(slot.startAt, timeZone)}–{formatTime(slot.endAt, timeZone)}
-    </p>
+    <section className="flex justify-center">
+      <Card className="w-full max-w-lg">
+        <CardHeader className="items-center gap-3 text-center">
+          <CircleCheck className="mx-auto size-12 text-primary" aria-hidden />
+          <h1 className="text-2xl font-semibold tracking-tight">Вы записаны</h1>
+          <CardDescription>Время забронировано, владелец календаря ждёт звонка.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul aria-label="Бронирование" className="flex flex-col divide-y rounded-lg border">
+            <ConfirmationRow icon={<Video aria-hidden />} label="Тип встречи">
+              <span>{booking.eventTypeTitle}</span>
+            </ConfirmationRow>
+            <ConfirmationRow icon={<CalendarDays aria-hidden />} label="Дата">
+              <span className="first-letter:uppercase">{formatDay(day, 'long')}</span>
+            </ConfirmationRow>
+            <ConfirmationRow icon={<Clock aria-hidden />} label="Время">
+              <span className="tabular-nums">
+                {formatTime(booking.startAt, timeZone)}–{formatTime(booking.endAt, timeZone)}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {timeZoneNote(timeZone, new Date(booking.startAt))}
+              </span>
+            </ConfirmationRow>
+            <ConfirmationRow icon={<Mail aria-hidden />} label="Email">
+              <span className="break-all">{booking.guestEmail}</span>
+            </ConfirmationRow>
+          </ul>
+        </CardContent>
+        <CardFooter className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+          <Button type="button" variant="outline" onClick={onBookAnother}>
+            Выбрать другое время
+          </Button>
+          <Button asChild variant="ghost">
+            <Link to="/book">Все типы встреч</Link>
+          </Button>
+        </CardFooter>
+      </Card>
+    </section>
+  )
+}
+
+type ConfirmationRowProps = {
+  icon: ReactNode
+  label: string
+  children: ReactNode
+}
+
+function ConfirmationRow({ icon, label, children }: ConfirmationRowProps) {
+  return (
+    <li className="flex items-start gap-3 px-4 py-3 [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground">
+      {icon}
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        <span className="flex flex-col font-medium">{children}</span>
+      </div>
+    </li>
   )
 }
 
