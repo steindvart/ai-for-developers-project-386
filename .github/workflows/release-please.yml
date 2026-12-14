@@ -1,0 +1,30 @@
+name: Release Please
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # `issues: write` is for labels: release-please tags its PRs through the issues API.
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      # Keeps the release PR (version and CHANGELOG.md) up to date from Conventional Commits,
+      # and tags the release when that PR is merged. Settings live in release-please-config.json.
+      - name: Run release-please
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

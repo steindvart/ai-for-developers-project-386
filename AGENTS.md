@@ -23,6 +23,7 @@ All tools are pinned in `mise.toml`; tasks are listed by `mise tasks`.
 ## Rules
 
 - Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`, `ci:`, `build:`), English subject in imperative mood. The `commit-msg` hook enforces it.
+- Releases come from the release-please PR that the bot keeps open on `main`, built from Conventional Commits (config in `release-please-config.json`); merging it tags the release. Never bump versions or edit `CHANGELOG.md` by hand.
 - A commit that implements a ticket ends its subject with the ticket number: `feat: book a free slot (#12)`.
 - Code follows `docs/CODING_STANDARDS.md`; read it before writing code.
 - Generated files change only through `mise run gen`, never by hand: `api/openapi.yaml`, `backend/internal/httpapi/api.gen.go`, `frontend/src/api/generated/`. To change the API, edit `api/main.tsp`.
