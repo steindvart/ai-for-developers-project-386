@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -15,6 +16,10 @@ var ErrEventTypeNotFound = errors.New("event type not found")
 
 // ErrEventTypeExists means another event type already has the id.
 var ErrEventTypeExists = errors.New("event type already exists")
+
+// ErrInvalidEventType means an event type breaks the event type rules. The
+// error that carries it is an *InvalidEventTypeError naming the fields.
+var ErrInvalidEventType = errors.New("invalid event type")
 
 // ErrSlotUnavailable means the start is not a slot start by the schedule
 // rules: outside the booking window or working hours, off the slot step, or
@@ -30,6 +35,55 @@ type EventType struct {
 	Title       string
 	Description string
 	Duration    time.Duration
+}
+
+// EventTypeField names a field of EventType in an InvalidEventTypeError.
+type EventTypeField string
+
+// EventTypeDuration is the Duration field of EventType.
+const EventTypeDuration EventTypeField = "duration"
+
+// InvalidField is a field that breaks a rule, and the rule it breaks.
+type InvalidField struct {
+	Field  EventTypeField
+	Reason string
+}
+
+// InvalidEventTypeError lists the fields of an event type that break the
+// event type rules. It matches ErrInvalidEventType.
+type InvalidEventTypeError struct {
+	Fields []InvalidField
+}
+
+func (e *InvalidEventTypeError) Error() string {
+	reasons := make([]string, 0, len(e.Fields))
+	for _, f := range e.Fields {
+		reasons = append(reasons, fmt.Sprintf("%s: %s", f.Field, f.Reason))
+	}
+	return fmt.Sprintf("%s: %s", ErrInvalidEventType, strings.Join(reasons, "; "))
+}
+
+// Is reports whether target is ErrInvalidEventType.
+func (e *InvalidEventTypeError) Is(target error) bool {
+	return target == ErrInvalidEventType
+}
+
+// Validate checks the event type rules of ADR 0004: the duration lies between
+// MinEventTypeDuration and MaxEventTypeDuration and is a multiple of SlotStep.
+// It returns an *InvalidEventTypeError or nil.
+func (et EventType) Validate() error {
+	var fields []InvalidField
+	if et.Duration < MinEventTypeDuration || et.Duration > MaxEventTypeDuration || et.Duration%SlotStep != 0 {
+		fields = append(fields, InvalidField{
+			Field: EventTypeDuration,
+			Reason: fmt.Sprintf("must be from %d to %d minutes and a multiple of %d",
+				int(MinEventTypeDuration.Minutes()), int(MaxEventTypeDuration.Minutes()), int(SlotStep.Minutes())),
+		})
+	}
+	if len(fields) > 0 {
+		return &InvalidEventTypeError{Fields: fields}
+	}
+	return nil
 }
 
 // Owner is the single predefined owner of the calendar.
@@ -119,9 +173,13 @@ func (s *Service) Owner() Owner {
 	return s.owner
 }
 
-// CreateEventType adds an event type, or returns ErrEventTypeExists when its
-// id is taken.
+// CreateEventType adds an event type. It returns an *InvalidEventTypeError,
+// matching ErrInvalidEventType, when the event type breaks the event type
+// rules, and ErrEventTypeExists when its id is taken.
 func (s *Service) CreateEventType(ctx context.Context, et EventType) (EventType, error) {
+	if err := et.Validate(); err != nil {
+		return EventType{}, err
+	}
 	if err := s.store.CreateEventType(ctx, et); err != nil {
 		return EventType{}, err
 	}

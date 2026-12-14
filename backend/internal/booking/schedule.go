@@ -18,6 +18,11 @@ const (
 	// WorkingHoursEnd is the time of day, in the owner time zone, when
 	// working hours end.
 	WorkingHoursEnd = 18 * time.Hour
+	// MinEventTypeDuration is the shortest event type; durations are
+	// multiples of SlotStep, so slots always start on the slot step.
+	MinEventTypeDuration = SlotStep
+	// MaxEventTypeDuration is the longest event type.
+	MaxEventTypeDuration = 240 * time.Minute
 )
 
 // OwnerTimeZone is the time zone of working hours and of the calendar days of

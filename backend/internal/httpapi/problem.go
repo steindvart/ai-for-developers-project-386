@@ -28,6 +28,18 @@ func problemFor(err error) Problem {
 			p.FieldErrors = &fields
 		}
 		return p
+	case errors.Is(err, booking.ErrInvalidEventType):
+		p := problem(http.StatusBadRequest, "validation_error", "Event type breaks the event type rules",
+			"One or more values are invalid.")
+		var invalid *booking.InvalidEventTypeError
+		if errors.As(err, &invalid) {
+			fields := make([]FieldError, 0, len(invalid.Fields))
+			for _, f := range invalid.Fields {
+				fields = append(fields, FieldError{Field: eventTypeFieldToAPI(f.Field), Message: f.Reason})
+			}
+			p.FieldErrors = &fields
+		}
+		return p
 	case errors.Is(err, routers.ErrPathNotFound):
 		return problem(http.StatusNotFound, "not_found", "Not found", "No API endpoint matches this path.")
 	case errors.Is(err, routers.ErrMethodNotAllowed):
@@ -50,6 +62,16 @@ func problemFor(err error) Problem {
 	default:
 		return problem(http.StatusInternalServerError, "internal_error", "Internal server error",
 			"The server failed to process the request.")
+	}
+}
+
+// eventTypeFieldToAPI names a field of the domain EventType as the API does.
+func eventTypeFieldToAPI(f booking.EventTypeField) string {
+	switch f {
+	case booking.EventTypeDuration:
+		return "durationMinutes"
+	default:
+		return string(f)
 	}
 }
 
