@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Clock } from 'lucide-react'
+import { ArrowRight, Clock } from 'lucide-react'
+import { Link } from 'react-router'
 import type { EventType } from '@/api/generated'
 import { listEventTypesOptions } from '@/api/generated/@tanstack/react-query.gen'
 import { formatDuration } from '@/lib/duration'
@@ -49,13 +50,27 @@ function EventTypes() {
 
 function EventTypeCard({ eventType }: { eventType: EventType }) {
   return (
-    <li className="flex flex-col gap-3 rounded-xl border bg-card p-5">
-      <h2 className="font-medium">{eventType.title}</h2>
-      <p className="text-sm text-muted-foreground">{eventType.description}</p>
-      <p className="mt-auto flex items-center gap-2 text-sm">
-        <Clock className="size-4 text-primary" aria-hidden />
-        {formatDuration(eventType.durationMinutes)}
-      </p>
+    <li>
+      <Link
+        to={`/book/${eventType.id}`}
+        className="group flex h-full flex-col gap-3 rounded-xl border bg-card p-5 transition-colors outline-none hover:border-primary/50 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <h2 className="font-medium">{eventType.title}</h2>
+        <p className="text-sm text-muted-foreground">{eventType.description}</p>
+        <p className="mt-auto flex items-center justify-between gap-2 text-sm">
+          <span className="flex items-center gap-2">
+            <Clock className="size-4 text-primary" aria-hidden />
+            {formatDuration(eventType.durationMinutes)}
+          </span>
+          <span className="flex items-center gap-1 font-medium text-primary">
+            Выбрать время
+            <ArrowRight
+              className="size-4 transition-transform group-hover:translate-x-0.5"
+              aria-hidden
+            />
+          </span>
+        </p>
+      </Link>
     </li>
   )
 }
