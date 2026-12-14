@@ -81,7 +81,7 @@ export function EventTypeBookingPage() {
             {owner.isError ? (
               <LoadFailed />
             ) : (
-              <FreeTime eventTypeId={eventTypeId} owner={owner.data} onBooked={setBooking} />
+              <SlotsSection eventTypeId={eventTypeId} owner={owner.data} onBooked={setBooking} />
             )}
           </CardContent>
         </Card>
@@ -108,13 +108,13 @@ function EventTypeSummary({ eventType, owner }: { eventType: EventType; owner?: 
   )
 }
 
-type FreeTimeProps = {
+type SlotsSectionProps = {
   eventTypeId: string
   owner?: Owner
   onBooked: (booking: Booking) => void
 }
 
-function FreeTime({ eventTypeId, owner, onBooked }: FreeTimeProps) {
+function SlotsSection({ eventTypeId, owner, onBooked }: SlotsSectionProps) {
   const slots = useQuery(listEventTypeSlotsOptions({ path: { id: eventTypeId } }))
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null)
   // Once open, the form stays even when its slot is lost, so typed values survive.

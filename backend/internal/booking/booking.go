@@ -131,8 +131,8 @@ type SystemClock struct{}
 // Now returns the current moment.
 func (SystemClock) Now() time.Time { return time.Now() }
 
-// SlotSchedule is the booking window at a moment and the free slots in it.
-type SlotSchedule struct {
+// WindowSlots is the booking window at a moment and the slots in it.
+type WindowSlots struct {
 	Window Interval
 	Slots  []Interval
 }
@@ -198,22 +198,22 @@ func (s *Service) EventType(ctx context.Context, id string) (EventType, error) {
 
 // Slots returns the current booking window and the free slots of the event
 // type in it, or ErrEventTypeNotFound.
-func (s *Service) Slots(ctx context.Context, eventTypeID string) (SlotSchedule, error) {
+func (s *Service) Slots(ctx context.Context, eventTypeID string) (WindowSlots, error) {
 	et, err := s.store.EventType(ctx, eventTypeID)
 	if err != nil {
-		return SlotSchedule{}, err
+		return WindowSlots{}, err
 	}
 	now := s.clock.Now()
 	window := WindowAt(now)
 	bookings, err := s.store.BookingsOverlapping(ctx, window)
 	if err != nil {
-		return SlotSchedule{}, err
+		return WindowSlots{}, err
 	}
 	booked := make([]Interval, 0, len(bookings))
 	for _, b := range bookings {
 		booked = append(booked, b.Interval())
 	}
-	return SlotSchedule{Window: window, Slots: Slots(et, booked, now)}, nil
+	return WindowSlots{Window: window, Slots: Slots(et, booked, now)}, nil
 }
 
 // Book books the slot of the event type that starts at nb.Start. It returns

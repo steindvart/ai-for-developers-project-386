@@ -112,18 +112,18 @@ func (s *server) GetOwner(context.Context, GetOwnerRequestObject) (GetOwnerRespo
 }
 
 func (s *server) ListEventTypeSlots(ctx context.Context, req ListEventTypeSlotsRequestObject) (ListEventTypeSlotsResponseObject, error) {
-	schedule, err := s.svc.Slots(ctx, req.Id)
+	windowSlots, err := s.svc.Slots(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
-	slots := make([]Slot, 0, len(schedule.Slots))
-	for _, slot := range schedule.Slots {
+	slots := make([]Slot, 0, len(windowSlots.Slots))
+	for _, slot := range windowSlots.Slots {
 		slots = append(slots, Slot{StartAt: slot.Start.UTC(), EndAt: slot.End.UTC()})
 	}
 	return ListEventTypeSlots200JSONResponse{
 		TimeZone:    booking.OwnerTimeZone.String(),
-		WindowStart: schedule.Window.Start.UTC(),
-		WindowEnd:   schedule.Window.End.UTC(),
+		WindowStart: windowSlots.Window.Start.UTC(),
+		WindowEnd:   windowSlots.Window.End.UTC(),
 		Slots:       slots,
 	}, nil
 }
