@@ -3,7 +3,7 @@ import { CalendarX2, Mail, User } from 'lucide-react'
 import type { Booking } from '@/api/generated'
 import { getOwnerOptions, listBookingsOptions } from '@/api/generated/@tanstack/react-query.gen'
 import { Badge } from '@/components/ui/badge'
-import { type DayKey, dayKey, formatDay, formatTime, timeZoneNote } from '@/lib/owner-time'
+import { type DayKey, dayKey, formatDay, formatTimeRange, timeZoneNote } from '@/lib/owner-time'
 
 /** Upcoming bookings of every event type, grouped by day in the owner time zone. */
 export function UpcomingBookings() {
@@ -59,7 +59,7 @@ function BookingItem({ booking, timeZone }: { booking: Booking; timeZone: string
   return (
     <li className="grid gap-x-6 gap-y-2 rounded-xl border bg-card p-5 sm:grid-cols-[9rem_minmax(0,1fr)]">
       <p className="text-lg font-semibold tabular-nums">
-        {formatTime(booking.startAt, timeZone)}–{formatTime(booking.endAt, timeZone)}
+        {formatTimeRange(booking.startAt, booking.endAt, timeZone)}
       </p>
       <div className="flex flex-col gap-1.5">
         <p className="font-medium">{booking.eventTypeTitle}</p>

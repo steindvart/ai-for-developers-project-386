@@ -92,6 +92,11 @@ export function formatTime(instant: string, timeZone: string) {
   )
 }
 
+/** Formats the time range of a slot or a booking, for example `09:00–09:30`. */
+export function formatTimeRange(startAt: string, endAt: string, timeZone: string) {
+  return `${formatTime(startAt, timeZone)}–${formatTime(endAt, timeZone)}`
+}
+
 const zoneAdjectives: Record<string, string> = { 'Europe/Moscow': 'московское' }
 
 /** Names the time zone for guests, for example `время московское (UTC+3)`. */

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, CalendarDays, CircleCheck, Clock, Globe, Mail, Video } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import type { Booking, EventType, Owner, Problem, Slot } from '@/api/generated'
+import type { Booking, EventType, Owner, Slot } from '@/api/generated'
 import {
   getEventTypeOptions,
   getOwnerOptions,
@@ -22,7 +22,8 @@ import {
 } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { formatDuration } from '@/lib/duration'
-import { dayKey, formatDay, formatTime, timeZoneNote } from '@/lib/owner-time'
+import { dayKey, formatDay, formatTimeRange, timeZoneNote } from '@/lib/owner-time'
+import { isEventTypeNotFound } from '@/lib/problem'
 
 /**
  * The guest picks a free slot of one event type, reached by its booking link,
@@ -34,12 +35,12 @@ export function EventTypeBookingPage() {
   const eventType = useQuery({
     ...getEventTypeOptions({ path: { id: eventTypeId } }),
     // An unknown id stays unknown: show the message at once instead of retrying.
-    retry: (failures, error) => !isNotFound(error) && failures < 3,
+    retry: (failures, error) => !isEventTypeNotFound(error) && failures < 3,
   })
   const owner = useQuery(getOwnerOptions())
 
   if (eventType.isError) {
-    return isNotFound(eventType.error) ? <UnknownEventType /> : <LoadFailed />
+    return isEventTypeNotFound(eventType.error) ? <UnknownEventType /> : <LoadFailed />
   }
   if (eventType.isPending) {
     return <p className="text-muted-foreground">Загружаем тип встречи…</p>
@@ -182,7 +183,7 @@ function BookingConfirmation({ booking, timeZone, onBookAnother }: BookingConfir
             </ConfirmationRow>
             <ConfirmationRow icon={<Clock aria-hidden />} label="Время">
               <span className="tabular-nums">
-                {formatTime(booking.startAt, timeZone)}–{formatTime(booking.endAt, timeZone)}
+                {formatTimeRange(booking.startAt, booking.endAt, timeZone)}
               </span>
               <span className="text-xs text-muted-foreground">
                 {timeZoneNote(timeZone, new Date(booking.startAt))}
@@ -244,12 +245,4 @@ function LoadFailed() {
       Не удалось загрузить данные. Обновите страницу или попробуйте позже.
     </p>
   )
-}
-
-function isNotFound(error: unknown) {
-  if (typeof error !== 'object' || error === null) {
-    return false
-  }
-  const { code } = error as Partial<Problem>
-  return code === 'event_type_not_found'
 }

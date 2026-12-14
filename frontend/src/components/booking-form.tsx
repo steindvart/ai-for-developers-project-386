@@ -1,7 +1,7 @@
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { CalendarCheck, CircleAlert, Loader2 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
-import type { Booking, NewBooking, Problem, Slot } from '@/api/generated'
+import type { Booking, NewBooking, Slot } from '@/api/generated'
 import {
   createBookingMutation,
   listBookingsQueryKey,
@@ -10,10 +10,10 @@ import {
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { dayKey, formatDay, formatTime } from '@/lib/owner-time'
+import { dayKey, formatDay, formatTimeRange } from '@/lib/owner-time'
+import { fieldErrorsFor, isProblem, useFieldErrors } from '@/lib/problem'
 
 type FieldName = 'guestName' | 'guestEmail'
-type FieldErrors = Partial<Record<FieldName, string>>
 
 // The server explains errors for developers; the guest reads what each field expects.
 const invalidFieldMessages: Record<FieldName, string> = {
@@ -46,7 +46,7 @@ export function BookingForm({
   onSlotGone,
 }: BookingFormProps) {
   const queryClient = useQueryClient()
-  const [errors, setErrors] = useState<FieldErrors>({})
+  const { errors, setErrors, clearError } = useFieldErrors<FieldName>()
   const [formError, setFormError] = useState<string | null>(null)
   const [slotGone, setSlotGone] = useState<string | null>(null)
   const mutation = useMutation({
@@ -80,13 +80,12 @@ export function BookingForm({
       {
         onSuccess: onBooked,
         onError: (error) => {
-          const problem = isProblem(error) ? error : null
-          if (problem && Object.hasOwn(slotGoneMessages, problem.code)) {
-            setSlotGone(slotGoneMessages[problem.code])
+          if (isProblem(error) && Object.hasOwn(slotGoneMessages, error.code)) {
+            setSlotGone(slotGoneMessages[error.code])
             onSlotGone()
             return
           }
-          const fieldErrors = fieldErrorsFor(problem)
+          const fieldErrors = fieldErrorsFor(error, invalidFieldMessages)
           setErrors(fieldErrors)
           if (Object.keys(fieldErrors).length === 0) {
             setFormError(failedMessage)
@@ -94,10 +93,6 @@ export function BookingForm({
         },
       },
     )
-  }
-
-  function clearError(field: FieldName) {
-    setErrors((current) => (field in current ? { ...current, [field]: undefined } : current))
   }
 
   return (
@@ -121,7 +116,7 @@ export function BookingForm({
         >
           <CalendarCheck className="size-4 shrink-0 text-primary" aria-hidden />
           Выбрано: {formatDay(dayKey(slot.startAt, timeZone), 'medium')},{' '}
-          {formatTime(slot.startAt, timeZone)}–{formatTime(slot.endAt, timeZone)}
+          {formatTimeRange(slot.startAt, slot.endAt, timeZone)}
         </p>
       ) : null}
       {/* The lost slot is no longer news once the guest has picked another. */}
@@ -186,18 +181,4 @@ function Alert({ children }: { children: string }) {
 function invalidateAllSlots(queryClient: QueryClient) {
   const [{ path: _path, ...anyEventType }] = listEventTypeSlotsQueryKey({ path: { id: '' } })
   return queryClient.invalidateQueries({ queryKey: [anyEventType] })
-}
-
-function fieldErrorsFor(problem: Problem | null): FieldErrors {
-  const errors: FieldErrors = {}
-  for (const { field } of problem?.fieldErrors ?? []) {
-    if (field in invalidFieldMessages) {
-      errors[field as FieldName] = invalidFieldMessages[field as FieldName]
-    }
-  }
-  return errors
-}
-
-function isProblem(error: unknown): error is Problem {
-  return typeof error === 'object' && error !== null && 'code' in error
 }

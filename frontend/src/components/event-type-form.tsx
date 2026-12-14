@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CircleCheck, Loader2, Plus } from 'lucide-react'
 import { type FormEvent, useRef, useState } from 'react'
-import type { EventType, Owner, Problem } from '@/api/generated'
+import type { EventType, Owner } from '@/api/generated'
 import {
   createEventTypeMutation,
   listEventTypesQueryKey,
@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDuration } from '@/lib/duration'
+import { type FieldErrors, fieldErrorsFor, isProblem, useFieldErrors } from '@/lib/problem'
 
 type FieldName = keyof EventType
 
@@ -42,8 +43,6 @@ function invalidFieldMessages(owner: Owner): Record<FieldName, string> {
 const takenIdMessage = 'Этот id уже занят. Выберите другой.'
 const failedMessage = 'Не удалось создать тип встречи. Попробуйте ещё раз.'
 
-type FieldErrors = Partial<Record<FieldName, string>>
-
 type EventTypeFormProps = {
   /** The owner whose schedule rules bound the durations. */
   owner: Owner
@@ -54,7 +53,7 @@ export function EventTypeForm({ owner }: EventTypeFormProps) {
   const defaultDuration = durations.includes(preferredDuration) ? preferredDuration : durations[0]
   const queryClient = useQueryClient()
   const formRef = useRef<HTMLFormElement>(null)
-  const [errors, setErrors] = useState<FieldErrors>({})
+  const { errors, setErrors, clearError } = useFieldErrors<FieldName>()
   const [formError, setFormError] = useState<string | null>(null)
   const [createdTitle, setCreatedTitle] = useState<string | null>(null)
 
@@ -83,7 +82,7 @@ export function EventTypeForm({ owner }: EventTypeFormProps) {
           setCreatedTitle(created.title)
         },
         onError: (error) => {
-          const fieldErrors = fieldErrorsFor(error, invalidFieldMessages(owner))
+          const fieldErrors = eventTypeFieldErrors(error, invalidFieldMessages(owner))
           setErrors(fieldErrors)
           if (Object.keys(fieldErrors).length === 0) {
             setFormError(failedMessage)
@@ -91,10 +90,6 @@ export function EventTypeForm({ owner }: EventTypeFormProps) {
         },
       },
     )
-  }
-
-  function clearError(field: FieldName) {
-    setErrors((current) => (field in current ? { ...current, [field]: undefined } : current))
   }
 
   return (
@@ -197,22 +192,12 @@ export function EventTypeForm({ owner }: EventTypeFormProps) {
   )
 }
 
-function fieldErrorsFor(error: unknown, messages: Record<FieldName, string>): FieldErrors {
-  if (!isProblem(error)) {
-    return {}
-  }
-  if (error.code === 'event_type_exists') {
+function eventTypeFieldErrors(
+  error: unknown,
+  messages: Record<FieldName, string>,
+): FieldErrors<FieldName> {
+  if (isProblem(error) && error.code === 'event_type_exists') {
     return { id: takenIdMessage }
   }
-  const errors: FieldErrors = {}
-  for (const { field } of error.fieldErrors ?? []) {
-    if (field in messages) {
-      errors[field as FieldName] = messages[field as FieldName]
-    }
-  }
-  return errors
-}
-
-function isProblem(error: unknown): error is Problem {
-  return typeof error === 'object' && error !== null && 'code' in error
+  return fieldErrorsFor(error, messages)
 }
