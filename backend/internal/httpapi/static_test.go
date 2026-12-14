@@ -2,7 +2,6 @@ package httpapi_test
 
 import (
 	"context"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -36,16 +35,11 @@ func (a *testAPI) getPage(path string) (status int, body string) {
 	if err != nil {
 		a.t.Fatalf("build request: %v", err)
 	}
-	resp, err := a.server.Client().Do(req)
+	raw, err := a.exchange(req)
 	if err != nil {
-		a.t.Fatalf("GET %s: %v", path, err)
+		a.t.Fatal(err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	raw, err := io.ReadAll(resp.Body)
-	if err != nil {
-		a.t.Fatalf("GET %s: read body: %v", path, err)
-	}
-	return resp.StatusCode, string(raw)
+	return raw.status, string(raw.body)
 }
 
 func TestDeepLinkServesIndexHTML(t *testing.T) {
