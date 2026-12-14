@@ -5,6 +5,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"time"
 
@@ -17,8 +18,9 @@ import (
 
 // NewHandler builds the root HTTP handler of the application. Every request
 // under /api is validated against the OpenAPI document before it reaches the
-// handlers.
-func NewHandler(svc *booking.Service) (http.Handler, error) {
+// handlers. Other paths serve the frontend build from static; a nil static
+// leaves them unanswered.
+func NewHandler(svc *booking.Service, static fs.FS) (http.Handler, error) {
 	spec, err := GetSpec()
 	if err != nil {
 		return nil, fmt.Errorf("load OpenAPI document: %w", err)
@@ -39,6 +41,9 @@ func NewHandler(svc *booking.Service) (http.Handler, error) {
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", validate(HandlerFromMux(strict, http.NewServeMux())))
+	if static != nil {
+		mux.Handle("/", spaHandler(static))
+	}
 	return mux, nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -43,7 +44,11 @@ func run() error {
 	}
 	defer func() { _ = store.Close() }()
 
-	handler, err := httpapi.NewHandler(booking.NewService(store, booking.SystemClock{}, owner))
+	static, err := staticFS(os.Getenv("STATIC_DIR"))
+	if err != nil {
+		return err
+	}
+	handler, err := httpapi.NewHandler(booking.NewService(store, booking.SystemClock{}, owner), static)
 	if err != nil {
 		return err
 	}
@@ -56,7 +61,7 @@ func run() error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("listening", "addr", srv.Addr, "database", dbPath)
+		slog.Info("listening", "addr", srv.Addr, "database", dbPath, "static", os.Getenv("STATIC_DIR"))
 		errCh <- srv.ListenAndServe()
 	}()
 
@@ -72,6 +77,18 @@ func run() error {
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	return nil
+}
+
+// staticFS opens the frontend build in dir. An empty dir serves the API only.
+func staticFS(dir string) (fs.FS, error) {
+	if dir == "" {
+		return nil, nil
+	}
+	static := os.DirFS(dir)
+	if _, err := fs.Stat(static, "index.html"); err != nil {
+		return nil, fmt.Errorf("STATIC_DIR %s has no index.html: %w", dir, err)
+	}
+	return static, nil
 }
 
 func envOr(key, fallback string) string {

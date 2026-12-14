@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -47,6 +48,13 @@ type testAPI struct {
 
 func newTestAPI(t *testing.T) *testAPI {
 	t.Helper()
+	return newTestAPIServing(t, nil)
+}
+
+// newTestAPIServing builds the handler that also serves the frontend build
+// from static.
+func newTestAPIServing(t *testing.T, static fs.FS) *testAPI {
+	t.Helper()
 	ctx := context.Background()
 
 	store, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "test.db"))
@@ -55,7 +63,7 @@ func newTestAPI(t *testing.T) *testAPI {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 
-	handler, err := httpapi.NewHandler(booking.NewService(store, fixedClock(testNow), booking.Owner{Name: testOwnerName}))
+	handler, err := httpapi.NewHandler(booking.NewService(store, fixedClock(testNow), booking.Owner{Name: testOwnerName}), static)
 	if err != nil {
 		t.Fatalf("new handler: %v", err)
 	}
