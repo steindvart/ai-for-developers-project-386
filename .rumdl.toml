@@ -1,7 +1,7 @@
 [global]
 # Prose is written one paragraph per line; long lines are expected.
 disable = ["MD013"]
-exclude = [".agents/**", ".claude/**", ".github/workflows/README.md", "**/node_modules/**", "frontend/src/api/generated/**"]
+exclude = [".agents/**", ".claude/**", ".github/workflows/README.md", "CHANGELOG.md", "**/node_modules/**", "frontend/src/api/generated/**"]
 
 [MD033]
 allowed-elements = ["details", "summary", "br"]

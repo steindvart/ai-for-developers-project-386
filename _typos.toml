@@ -1,2 +1,2 @@
 [files]
-extend-exclude = [".agents/", ".claude/", "pnpm-lock.yaml", "skills-lock.json", "*.gen.go", "frontend/src/api/generated/"]
+extend-exclude = [".agents/", ".claude/", "pnpm-lock.yaml", "CHANGELOG.md", "skills-lock.json", "*.gen.go", "frontend/src/api/generated/"]

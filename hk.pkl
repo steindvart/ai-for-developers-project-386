@@ -28,7 +28,7 @@ local fast = new Mapping<String, Step> {
     ["typos"] = Builtins.typos
     // Vendored skills keep their upstream formatting.
     ["rumdl"] = (Builtins.rumdl) {
-        exclude = List(".agents/**", ".claude/**", ".github/workflows/README.md")
+        exclude = List(".agents/**", ".claude/**", ".github/workflows/README.md", "CHANGELOG.md")
     }
     ["hadolint"] = Builtins.hadolint
     ["jactionlint"] = Builtins.jactionlint
