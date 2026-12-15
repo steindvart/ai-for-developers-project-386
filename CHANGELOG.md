@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/steindvart/ai-for-developers-project-386/compare/v0.2.0...v0.3.0) (2026-12-15)
+
+
+### Features
+
+* seed demo event types and a booking into an empty calendar ([38098e1](https://github.com/steindvart/ai-for-developers-project-386/commit/38098e114f6aa8743c9f48b22b6e204cc7e4a017))
+
+
+### Documentation
+
+* enable demo data on Render and describe SEED_DEMO ([7001735](https://github.com/steindvart/ai-for-developers-project-386/commit/700173542085328aeabe769ddd92356b6bd38774))
+
 ## [0.2.0](https://github.com/steindvart/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-15)
 
 
