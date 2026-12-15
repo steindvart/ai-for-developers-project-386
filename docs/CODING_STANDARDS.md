@@ -14,8 +14,9 @@ Rules a reviewer checks on every change. Vocabulary comes from `GLOSSARY.md`; de
   - `cmd/server` – wiring and configuration from environment variables only.
   - `internal/booking` – the domain: schedule rules, slot calculation, the service, domain errors. Imports only the standard library.
   - `internal/storage/sqlite` – the store behind the domain's storage interface, migrations embedded with goose.
+  - `internal/demo` – sample event types and a booking for an empty calendar, seeded at startup when `SEED_DEMO=true`.
   - `internal/httpapi` – generated server code plus handlers that translate between API types and the domain, and static file serving.
-  - `httpapi` and `sqlite` depend on `booking`; `booking` depends on neither.
+  - `httpapi`, `sqlite` and `demo` depend on `booking`; `booking` depends on none of them.
 - Time comes from an injected clock (`booking.Clock`). Store and transport instants in UTC; convert to the owner time zone only inside schedule calculation.
 - Domain failures are sentinel errors (`booking.ErrSlotTaken` and friends) matched with `errors.Is`. Wrap other errors with `fmt.Errorf("context: %w", err)`. Mapping errors to `Problem` codes lives in one function in `httpapi`.
 - I/O functions take `context.Context` first. Log with `log/slog`.

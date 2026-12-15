@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/steindvart/ai-for-developers-project-386/backend/internal/booking"
+	"github.com/steindvart/ai-for-developers-project-386/backend/internal/demo"
 	"github.com/steindvart/ai-for-developers-project-386/backend/internal/httpapi"
 	"github.com/steindvart/ai-for-developers-project-386/backend/internal/storage/sqlite"
 )
@@ -44,11 +45,18 @@ func run() error {
 	}
 	defer func() { _ = store.Close() }()
 
+	svc := booking.NewService(store, booking.SystemClock{}, owner)
+	if os.Getenv("SEED_DEMO") == "true" {
+		if err := demo.Seed(ctx, svc); err != nil {
+			return fmt.Errorf("seed demo data: %w", err)
+		}
+	}
+
 	static, err := staticFS(os.Getenv("STATIC_DIR"))
 	if err != nil {
 		return err
 	}
-	handler, err := httpapi.NewHandler(booking.NewService(store, booking.SystemClock{}, owner), static)
+	handler, err := httpapi.NewHandler(svc, static)
 	if err != nil {
 		return err
 	}
