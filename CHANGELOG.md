@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/steindvart/ai-for-developers-project-386/compare/v0.3.0...v0.4.0) (2026-12-15)
+
+
+### Features
+
+* **frontend:** show the booking form next to the calendar on wide screens ([68b6d51](https://github.com/steindvart/ai-for-developers-project-386/commit/68b6d516df258fc24c166f12b855e0d011f9f47f))
+
 ## [0.3.0](https://github.com/steindvart/ai-for-developers-project-386/compare/v0.2.0...v0.3.0) (2026-12-15)
 
 
