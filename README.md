@@ -81,7 +81,7 @@ docker run --rm -p 8080:8080 call-booking
 
 ## Деплой
 
-Сервис описан Blueprint-файлом [`render.yaml`](render.yaml): бесплатный web-сервис на Render собирается из `Dockerfile`, слушает порт из `PORT` и проверяется по `/api/health`. Новый коммит в `main` выкатывается автоматически.
+Сервис описан Blueprint-файлом [`render.yaml`](render.yaml): бесплатный web-сервис на Render собирается из `Dockerfile`, слушает порт из `PORT` и проверяется по `/api/health`. Репозиторий подключён к Render по публичной ссылке, без GitHub-приложения, поэтому новый коммит сам не выкатывается: деплой запускает агент («Redeploy the call-booking service»). Если подключить GitHub в настройках Render, коммиты в `main` начнут выкатываться автоматически.
 
 Деплоем управляет агент через [Render MCP](https://render.com/docs/mcp-server). Конфигурация лежит в репозитории: `.mcp.json` для Claude Code и `opencode.json` для OpenCode. Ключ в эти файлы не записан, они читают его из переменной окружения `RENDER_API_KEY`. Чтобы подключиться:
 
