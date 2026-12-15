@@ -22,6 +22,7 @@ All tools are pinned in `mise.toml`; tasks are listed by `mise tasks`.
 - `e2e/` – Playwright scenarios; tests share one calendar, so they run one at a time.
 - `Dockerfile` – the single image: the server serves `/api` and the frontend build from `STATIC_DIR`.
 - `hk.pkl` – git hooks and the step list behind `mise run check`.
+- `render.yaml` – Render Blueprint for the deploy; `.mcp.json` (Claude Code) and `opencode.json` (OpenCode) connect the Render MCP server with the key from `RENDER_API_KEY`, never a literal key.
 
 ## Rules
 

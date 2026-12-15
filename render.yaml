@@ -1,0 +1,13 @@
+# Render Blueprint: one free web service built from the root Dockerfile.
+# The service listens on PORT, which Render sets; the SQLite file lives on the
+# ephemeral disk, so data resets on every restart or deploy.
+services:
+  - type: web
+    name: call-booking
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
