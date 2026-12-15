@@ -1,6 +1,7 @@
 # Render Blueprint: one free web service built from the root Dockerfile.
 # The service listens on PORT, which Render sets; the SQLite file lives on the
-# ephemeral disk, so data resets on every restart or deploy.
+# ephemeral disk, so data resets on every restart or deploy; SEED_DEMO refills
+# an empty calendar with sample event types and a booking at startup.
 services:
   - type: web
     name: call-booking
@@ -11,3 +12,6 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
     autoDeployTrigger: commit
+    envVars:
+      - key: SEED_DEMO
+        value: "true"
