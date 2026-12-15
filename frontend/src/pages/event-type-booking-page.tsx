@@ -20,7 +20,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
 import { formatDuration } from '@/lib/duration'
 import { dayKey, formatDay, formatTimeRange, timeZoneNote } from '@/lib/owner-time'
 import { isEventTypeNotFound } from '@/lib/problem'
@@ -32,12 +31,27 @@ import { isEventTypeNotFound } from '@/lib/problem'
 export function EventTypeBookingPage() {
   const { eventTypeId = '' } = useParams()
   const [booking, setBooking] = useState<Booking | null>(null)
+  const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null)
+  // Once open, the form stays even when its slot is lost, so typed values survive.
+  const [formOpen, setFormOpen] = useState(false)
   const eventType = useQuery({
     ...getEventTypeOptions({ path: { id: eventTypeId } }),
     // An unknown id stays unknown: show the message at once instead of retrying.
     retry: (failures, error) => !isEventTypeNotFound(error) && failures < 3,
   })
   const owner = useQuery(getOwnerOptions())
+
+  function selectSlot(slot: Slot) {
+    setSelectedSlot(slot)
+    setFormOpen(true)
+  }
+
+  // Choosing another time after a booking starts from a clean calendar.
+  function confirmBooking(booked: Booking) {
+    setBooking(booked)
+    setSelectedSlot(null)
+    setFormOpen(false)
+  }
 
   if (eventType.isError) {
     return isEventTypeNotFound(eventType.error) ? <UnknownEventType /> : <LoadFailed />
@@ -55,6 +69,9 @@ export function EventTypeBookingPage() {
     )
   }
 
+  // On wide screens the form sits under the event type, next to the calendar,
+  // so the guest picks a time and types their details without scrolling.
+  // On narrow screens it follows the calendar, where the guest picked the time.
   return (
     <section className="flex flex-col gap-6">
       <Button asChild variant="ghost" size="sm" className="self-start text-muted-foreground">
@@ -63,9 +80,9 @@ export function EventTypeBookingPage() {
           Все типы встреч
         </Link>
       </Button>
-      <div className="grid items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
         <EventTypeSummary eventType={eventType.data} owner={owner.data} />
-        <Card>
+        <Card className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <CardHeader>
             <CardTitle>
               <h2>Выберите день и время</h2>
@@ -81,10 +98,28 @@ export function EventTypeBookingPage() {
             {owner.isError ? (
               <LoadFailed />
             ) : (
-              <SlotsSection eventTypeId={eventTypeId} owner={owner.data} onBooked={setBooking} />
+              <SlotsSection
+                eventTypeId={eventTypeId}
+                owner={owner.data}
+                selectedSlot={selectedSlot}
+                onSelectSlot={selectSlot}
+              />
             )}
           </CardContent>
         </Card>
+        {formOpen && owner.data && (
+          <Card className="lg:sticky lg:top-6 lg:col-start-1 lg:row-start-2">
+            <CardContent>
+              <BookingForm
+                eventTypeId={eventTypeId}
+                slot={selectedSlot}
+                timeZone={owner.data.timeZone}
+                onBooked={confirmBooking}
+                onSlotGone={() => setSelectedSlot(null)}
+              />
+            </CardContent>
+          </Card>
+        )}
       </div>
     </section>
   )
@@ -92,7 +127,7 @@ export function EventTypeBookingPage() {
 
 function EventTypeSummary({ eventType, owner }: { eventType: EventType; owner?: Owner }) {
   return (
-    <Card className="lg:sticky lg:top-6">
+    <Card className="lg:col-start-1 lg:row-start-1">
       <CardHeader className="gap-2">
         {owner && <p className="text-sm text-muted-foreground">{owner.name}</p>}
         <h1 className="text-2xl font-semibold tracking-tight">{eventType.title}</h1>
@@ -111,19 +146,12 @@ function EventTypeSummary({ eventType, owner }: { eventType: EventType; owner?: 
 type SlotsSectionProps = {
   eventTypeId: string
   owner?: Owner
-  onBooked: (booking: Booking) => void
+  selectedSlot: Slot | null
+  onSelectSlot: (slot: Slot) => void
 }
 
-function SlotsSection({ eventTypeId, owner, onBooked }: SlotsSectionProps) {
+function SlotsSection({ eventTypeId, owner, selectedSlot, onSelectSlot }: SlotsSectionProps) {
   const slots = useQuery(listEventTypeSlotsOptions({ path: { id: eventTypeId } }))
-  const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null)
-  // Once open, the form stays even when its slot is lost, so typed values survive.
-  const [formOpen, setFormOpen] = useState(false)
-
-  function selectSlot(slot: Slot) {
-    setSelectedSlot(slot)
-    setFormOpen(true)
-  }
 
   if (slots.isError) {
     return <LoadFailed />
@@ -132,27 +160,13 @@ function SlotsSection({ eventTypeId, owner, onBooked }: SlotsSectionProps) {
     return <p className="text-muted-foreground">Загружаем свободное время…</p>
   }
   return (
-    <div className="flex flex-col gap-6">
-      <SlotPicker
-        slots={slots.data}
-        timeZone={owner.timeZone}
-        workingDays={owner.workingDays}
-        selectedSlot={selectedSlot}
-        onSelectSlot={selectSlot}
-      />
-      {formOpen && (
-        <>
-          <Separator />
-          <BookingForm
-            eventTypeId={eventTypeId}
-            slot={selectedSlot}
-            timeZone={owner.timeZone}
-            onBooked={onBooked}
-            onSlotGone={() => setSelectedSlot(null)}
-          />
-        </>
-      )}
-    </div>
+    <SlotPicker
+      slots={slots.data}
+      timeZone={owner.timeZone}
+      workingDays={owner.workingDays}
+      selectedSlot={selectedSlot}
+      onSelectSlot={onSelectSlot}
+    />
   )
 }
 

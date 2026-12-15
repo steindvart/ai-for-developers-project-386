@@ -100,7 +100,7 @@ export function BookingForm({
       noValidate
       onSubmit={handleSubmit}
       aria-label="Бронирование"
-      className="flex flex-col gap-5"
+      className="@container flex flex-col gap-5"
     >
       <div className="flex flex-col gap-1">
         <h3 className="font-medium">Ваши данные</h3>
@@ -122,7 +122,7 @@ export function BookingForm({
       {/* The lost slot is no longer news once the guest has picked another. */}
       {!slot && slotGone && <Alert>{slotGone}</Alert>}
 
-      <FieldGroup className="sm:grid sm:grid-cols-2 sm:items-start">
+      <FieldGroup className="@md:grid @md:grid-cols-2 @md:items-start">
         <Field data-invalid={Boolean(errors.guestName)}>
           <FieldLabel htmlFor="guest-name">Имя</FieldLabel>
           <Input
