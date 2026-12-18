@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/steindvart/ai-for-developers-project-386/compare/v0.4.0...v0.4.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **frontend:** show four days per calendar row on phones ([69b6535](https://github.com/steindvart/ai-for-developers-project-386/commit/69b65357c91a881f46098e48193c7428ad3a7061))
+
 ## [0.4.0](https://github.com/steindvart/ai-for-developers-project-386/compare/v0.3.0...v0.4.0) (2026-12-15)
 
 
