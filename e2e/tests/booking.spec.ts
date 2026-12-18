@@ -70,6 +70,23 @@ test('a booking of one event type takes overlapping time from another', async ({
   await expect(otherGuest.getByRole('alert')).toHaveText(slotTakenMessage)
 })
 
+test('on a phone the calendar shows four days per row', async ({ browser, request }) => {
+  const eventType = newEventType(30)
+  await createEventType(request, eventType)
+  const guest = await (
+    await browser.newContext({ viewport: { width: 375, height: 812 } })
+  ).newPage()
+
+  await guest.goto(`/book/${eventType.id}`)
+  const days = guest.getByRole('group', { name: 'Дни' }).getByRole('button')
+  await expect(days).toHaveCount(14)
+
+  const tops = await days.evaluateAll((buttons) =>
+    buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+  )
+  expect(tops.filter((top) => top === tops[0])).toHaveLength(4)
+})
+
 async function createEventTypeInOwnerArea(page: Page, eventType: NewEventType) {
   await page.goto('/admin')
   await page.getByRole('tab', { name: 'Типы встреч' }).click()

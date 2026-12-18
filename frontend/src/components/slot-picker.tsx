@@ -31,8 +31,9 @@ export function SlotPicker({
   const day = chosenDay && slotsByDay.has(chosenDay) ? chosenDay : firstDayWithSlots
 
   return (
-    <div className="flex flex-col gap-6">
-      <div role="group" aria-label="Дни" className="grid grid-cols-7 gap-1.5 sm:gap-2">
+    // A narrow card fits four days per row, so the dates stay readable on phones.
+    <div className="@container flex flex-col gap-6">
+      <div role="group" aria-label="Дни" className="grid grid-cols-4 gap-2 @md:grid-cols-7">
         {days.map((key) => {
           const isWorkingDay = workingDays.includes(weekdayOf(key))
           const isSelected = key === day
@@ -58,7 +59,7 @@ export function SlotPicker({
               >
                 {formatDay(key, 'short')}
               </span>
-              <span className="text-xs font-medium sm:text-sm">{formatDay(key, 'date')}</span>
+              <span className="text-sm font-medium">{formatDay(key, 'date')}</span>
             </Button>
           )
         })}
